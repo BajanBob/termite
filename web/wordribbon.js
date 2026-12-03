@@ -51,7 +51,7 @@ paraG.querySelector('.wgb').insertAdjacentHTML('beforeend', D('ls', '', 'Line an
   + `<label class="swl" title="Shading" style="--c:#dbe9f6"><span style="border-bottom-color:var(--c)">▦</span><input type="color" data-in="shade" value="#dbe9f6" aria-label="Shading colour"></label>`
   + B('checklist', '', 'Checklist: add or tick a box', '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m4 8 1.5 1.5L8 6M12 8h9M3 16h6M12 16h9"/>') + D('sort', '', 'Sort', '<path d="M7 4v16M4 17l3 3 3-3M14 6h7M14 12h5M14 18h3"/>') + B('marks', '¶', 'Show or hide formatting marks'));
 group('Home', 'Styles', old('w-style'), D('stylesmore', 'More', 'More styles'));
-group('Home', 'Editing', old('w-find'), B('goto', 'Go to', 'Go to a page, heading, bookmark… (Ctrl+G)'), B('selall', 'Select all', 'Select all (Ctrl+A)'));
+group('Home', 'Editing', old('w-find'), B('fillin', 'Fill in', 'Fill in blanks, [placeholders] and ☐ boxes, with autofill from your details'), B('goto', 'Go to', 'Go to a page, heading, bookmark… (Ctrl+G)'), B('selall', 'Select all', 'Select all (Ctrl+A)'));
 
 /* ---------- INSERT ---------- */
 group('Insert', 'Pages', D('cover', 'Cover page', 'Insert a cover page'), B('blankpg', 'Blank page', 'Insert a blank page'), old('w-pb'));
@@ -91,7 +91,7 @@ group('Review', 'Speech & language', B('read', 'Read aloud', 'Read the text alou
 group('Review', 'Comments', B('comment2', 'New', 'New comment on the selection'), B('delcmt', 'Delete', 'Delete this comment (or all)'), B('prevcmt', '◀', 'Previous comment'), B('nextcmt', '▶', 'Next comment'), B('showcmts', 'Show', 'Show the comments pane'));
 group('Review', 'Tracking', B('track', 'Track changes', 'Record insertions and deletions (Ctrl+Shift+E)', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), D('markup', 'Markup', 'How changes are shown'), B('author', 'Name', 'Your name on changes and comments'));
 group('Review', 'Changes', B('accept', 'Accept', 'Accept the change at the cursor or in the selection'), B('reject', 'Reject', 'Reject the change at the cursor or in the selection'), B('acceptall', 'Accept all', 'Accept every change'), B('rejectall', 'Reject all', 'Reject every change'), B('nextchg', 'Next', 'Go to the next change'));
-group('Review', 'Compare & protect', B('compare', 'Compare', 'Compare with another version and show the differences as tracked changes'), B('restrict', 'Restrict editing', 'Make the document read-only'));
+group('Review', 'Compare & protect', B('compare', 'Compare', 'Compare with another version and show the differences as tracked changes'), B('restrict', 'Restrict editing', 'Make the document read-only'), B('inspect', 'Remove personal info', 'Remove author, names, dates and picture details'));
 
 /* ---------- VIEW ---------- */
 group('View', 'Views', B('vread', 'Read mode', 'Read without the ribbon (Esc to leave)'), B('vprint', 'Print layout', 'Pages as they print'), B('vweb', 'Web layout', 'Full-width, like a web page'), B('voutline', 'Outline', 'Just the headings'), B('vfocus', 'Focus', 'Hide everything but the page (Esc to leave)'));
@@ -512,6 +512,47 @@ function toMd(root){ const inl = n => [...n.childNodes].map(c => { if (c.nodeTyp
     else if (t === 'HR') out.push('---'); else if (t === 'PRE') out.push('```\n' + c.textContent + '\n```'); else if (t === 'BLOCKQUOTE') out.push('> ' + inl(c).trim()); else if (t === 'DIV' && c.querySelector('p,h1,h2,h3,ul,ol,table')) walk(c, depth); else { const v = inl(c).trim(); if (v) out.push(v); } } };
   walk(root); return out.join('\n\n') + '\n'; }
 
+/* ---------- fill in the blanks (forms in Word documents) ---------- */
+const BLANK = /_{3,}|\[[^\[\]\n]{0,40}\]|\{\{[^{}\n]{1,40}\}\}|<<[^<>\n]{1,40}>>/g;
+function findBlanks(){ const out = []; const tw = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.toc,.fnlist,.biblio,.tof,span.mf,del.tc,span.cite') ? 2 : 1 }); let n;
+  while ((n = tw.nextNode())) { BLANK.lastIndex = 0; let m; while ((m = BLANK.exec(n.data))) { const blk = n.parentElement.closest('p,li,td,th,h1,h2,h3,h4,div') || ed; const txt = blk.textContent, at = txt.indexOf(n.data) + m.index;
+      const inner = m[0].replace(/^[\[{<]+|[\]}>]+$/g, '').trim(); const before = txt.slice(0, Math.max(0, at)).replace(/_{3,}/g, ' ').replace(/[:\s.*-]+$/, '').trim().split(/\s{2,}|\t/).pop().split(/(?<=[.;!?])\s/).pop().slice(-50);
+      out.push({ node: n, start: m.index, len: m[0].length, label: inner && !/^_+$/.test(inner) && !/^\s*$/.test(inner) ? inner : before || 'Blank', text: m[0] }); } }
+  ed.querySelectorAll('p,li,td').forEach(b => { const t = firstText(b); if (t && /^\s*[☐☑]/.test(t.data)) out.push({ check: t, label: b.textContent.replace(/^\s*[☐☑]\s*/, '').slice(0, 60) || 'Checkbox', on: t.data.trim()[0] === '☑' }); });
+  return out; }
+async function fillIn(){ const F = await import('./forms.js'); const list = findBlanks();
+  if (!list.length) { status('No blanks found. Termite looks for ____ lines, [placeholders], {{fields}}, <<fields>> and ☐ boxes.', 8000); return; }
+  const prof = F.getProfile();
+  const rows = list.map((b, i) => `<tr${b.check ? '' : ' data-blank'}><th>${esc(b.label)}</th><td>${b.check ? `<input type="checkbox" name="b${i}" ${b.on ? 'checked' : ''}>` : `<input name="b${i}" value="" placeholder="${esc(b.text.length > 24 ? b.text.slice(0, 24) + '…' : b.text)}">`}</td></tr>`).join('');
+  const p = W.modal(`Fill in the blanks (${list.length})`, `<div class="pt-fillbar"><button type="button" class="btn primary" data-af>Autofill from my details</button><span class="muted" data-msg></span></div><div class="pt-fill"><table>${rows}</table></div>
+    <details class="pt-me"${Object.keys(prof).length ? '' : ' open'}><summary>My details for autofill (kept on this device only)</summary><div class="pt-grid2">${F.FIELDS.map(([k, l]) => W.fld('p_' + k, l, prof[k] || '')).join('')}</div></details><label class="k-check"><input type="checkbox" name="remember" checked> <span>Remember my details on this device</span></label><label class="k-check"><input type="checkbox" name="keep"> <span>Leave blanks I don't fill in as they are (otherwise they stay as lines)</span></label>`, [['cancel', 'Cancel'], ['ok', 'Fill in']], true);
+  const f = document.querySelector('dialog.pt-dlg[open] form'), msg = f.querySelector('[data-msg]');
+  const readP = () => Object.fromEntries(F.FIELDS.map(([k]) => [k, f.querySelector(`[name="p_${k}"]`)?.value.trim()]).filter(([, v]) => v));
+  f.addEventListener('click', e => { if (!e.target.closest('[data-af]')) return; const pr = readP(); let k = 0; list.forEach((b, i) => { const el = f.querySelector(`[name="b${i}"]`); if (b.check || el.value.trim()) return; const key = F.match(b.label); const v = key && F.value(key, pr); if (v) { el.value = v; k++; } });
+    msg.textContent = k ? `Filled ${k}. Check them, then Fill in.` : Object.keys(pr).length ? 'No more blanks match your details.' : 'Add your details below first.'; if (!Object.keys(pr).length) f.querySelector('.pt-me').open = true; });
+  const r = await p; if (!r) return;
+  if (r.remember) F.setProfile({ ...F.getProfile(), ...Object.fromEntries(F.FIELDS.map(([k]) => [k, (r['p_' + k] || '').trim()]).filter(([, v]) => v)) });
+  let n = 0; for (let i = list.length - 1; i >= 0; i--) { const b = list[i], v = r['b' + i];
+    if (b.check) { if (!!v !== b.on) { b.check.data = b.check.data.replace(/[☐☑]/, v ? '☑' : '☐'); n++; } continue; }
+    if (!String(v || '').trim()) continue; const t = b.node; t.data = t.data.slice(0, b.start) + String(v).trim() + t.data.slice(b.start + b.len); n++; }
+  changed(); status(`Filled ${n} blank${n === 1 ? '' : 's'}.`); }
+async function myDetails(){ const F = await import('./forms.js'); const p = F.getProfile();
+  const r = await W.modal('My details', `<p class="muted">Kept only on this device. Used to fill in blanks in Word documents and PDF forms.</p><div class="pt-grid2">${F.FIELDS.map(([k, l]) => W.fld(k, l, p[k] || '')).join('')}</div>`, [['clear', 'Forget my details'], ['cancel', 'Cancel'], ['ok', 'Save']], true); if (!r) return;
+  if (r.button === 'clear') { F.setProfile({}); status('Your details were removed from this device.'); return; }
+  F.setProfile(Object.fromEntries(F.FIELDS.map(([k]) => [k, (r[k] || '').trim()]).filter(([, v]) => v))); status('Saved on this device.'); }
+
+/* ---------- privacy: remove personal information ---------- */
+async function inspect(){ const P = await import('./privacy.js'); const pr = ps().props || {}, names = new Set([...ed.querySelectorAll('ins.tc,del.tc,span.cmt')].map(x => x.dataset.a).filter(Boolean)), pics = ed.querySelectorAll('img[src^="data:image/jp"], img[src^="data:image/png"]').length;
+  const found = [Object.values(pr).some(Boolean) && `properties (${Object.entries(pr).filter(([, v]) => v).map(([k]) => k).join(', ')})`, names.size && `names on comments and changes (${[...names].join(', ')})`, pics && `${pics} picture${pics > 1 ? 's' : ''} that may hold camera or location details`].filter(Boolean);
+  const r = await W.modal('Remove personal information', `<p class="muted">${found.length ? 'Found: ' + esc(found.join('; ')) + '.' : 'Nothing personal found in this document.'} When it's saved, the Word file then carries no author, dates, editing time or software name, and pictures lose camera and location details.</p>`
+    + `<label class="k-check"><input type="checkbox" name="props" checked> <span>Clear title, author, subject and keywords</span></label><label class="k-check"><input type="checkbox" name="names" checked> <span>Replace names on comments and tracked changes with "Author", and remove their dates</span></label><label class="k-check"><input type="checkbox" name="pics" checked> <span>Remove camera, date and location details from pictures</span></label><label class="k-check"><input type="checkbox" name="always" ${P.always() ? 'checked' : ''}> <span>Always remove metadata when saving or sharing any document</span></label>`, [['cancel', 'Cancel'], ['ok', 'Remove']]); if (!r) return;
+  if (r.props) delete ps().props; if (r.names) ed.querySelectorAll('ins.tc,del.tc,span.cmt').forEach(x => { x.dataset.a = 'Author'; delete x.dataset.d; if (x.title) x.title = x.title.replace(/by .*$/, 'by Author'); });
+  let k = 0; if (r.pics) ed.querySelectorAll('img').forEach(im => { const c = P.scrubDataUrl(im.getAttribute('src')); if (c !== im.getAttribute('src')) { im.src = c; k++; } });
+  P.setAlways(r.always); savePs(); changed(); W.drawComments(); status(`Done${k ? `: cleaned ${k} picture${k > 1 ? 's' : ''}` : ''}. ${r.always ? 'Every file you save or share is now cleaned too.' : 'Save to keep the clean version.'}`, 8000); }
+const scrubFiles = async () => { if (!T.pdf()) { status('Open PDF mode once, then try again.'); return; } (await import('./pdftools.js')).run('scrubfiles'); };
+const alwaysOn = () => { try { return localStorage.getItem('termite.scrub') === '1'; } catch (e) { return false; } };
+async function toggleAlways(){ const P = await import('./privacy.js'); const on = !P.always(); P.setAlways(on); document.querySelector('#b-scrub-always')?.setAttribute('aria-pressed', String(on)); status(on ? 'From now on, metadata is removed from every Word file, PDF and picture you save or share.' : 'Metadata is kept when saving.', 7000); }
+
 /* ---------- actions ---------- */
 const A = {
   paste: () => paste(pasteDefault), cut: () => copySel(true), copy: () => copySel(false), grow: () => bump(1), shrink: () => bump(-1), checklist, marks, marks2: marks, goto: goTo,
@@ -530,14 +571,14 @@ const A = {
   track: () => setTracking(!tracking), author: setAuthor, accept: () => resolveHere(true), reject: () => resolveHere(false),
   acceptall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, true); status(`Accepted ${l.length} changes.`); },
   rejectall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, false); status(`Rejected ${l.length} changes.`); },
-  nextchg: nextChange, compare, restrict,
+  nextchg: nextChange, compare, restrict, inspect, fillin: fillIn,
   vread: () => view('read'), vprint: () => view('print'), vweb: () => view('web'), voutline: () => view('outline'), vfocus: () => view('focus'),
   nav: () => { nav.hidden = !nav.hidden; toggleBtn('nav', !nav.hidden); drawNav(); }, bounds: () => { toggleBtn('bounds', ed.classList.toggle('bounds')); savePs(); }, grid: () => { toggleBtn('grid', ed.classList.toggle('grid')); savePs(); },
   z100: () => zoomTo(1), zwidth: () => zoomTo(stageW() / ed.offsetWidth), zpage: () => zoomTo(Math.min(stageW() / ed.offsetWidth, ($('#wstage').clientHeight - 40) / (T.page.inches()[1] * 96))),
   night: () => toggleBtn('night', ed.classList.toggle('night')), full: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => status('Full screen isn\'t allowed in this view.')); },
 };
 const DD = {
-  file: () => [['New', () => $('#w-new').click()], ['Open…', () => $('#b-open').click()], ['New from template…', () => act('tpl')], '-', ['Save as Word (.docx)', () => $('#w-save').click()], ['Save as PDF', () => saveAs('pdf')], ['Save as plain text (.txt)', () => saveAs('txt')], ['Save as web page (.html)', () => saveAs('html')], ['Save as Markdown (.md)', () => saveAs('md')], '-', ['Make PDF and open it', () => $('#w-pdf').click()], ['Share…', () => $('#w-share').click()], ['Print', () => $('#wp-print').click()], '-', ['Properties…', props], ['Page setup…', () => act('page')]],
+  file: () => [['New', () => $('#w-new').click()], ['Open…', () => $('#b-open').click()], ['New from template…', () => act('tpl')], '-', ['Save as Word (.docx)', () => $('#w-save').click()], ['Save as PDF', () => saveAs('pdf')], ['Save as plain text (.txt)', () => saveAs('txt')], ['Save as web page (.html)', () => saveAs('html')], ['Save as Markdown (.md)', () => saveAs('md')], '-', ['Make PDF and open it', () => $('#w-pdf').click()], ['Share…', () => $('#w-share').click()], ['Print', () => $('#wp-print').click()], '-', ['Fill in the blanks…', fillIn], ['My details (for autofill)…', myDetails], '-', ['Remove personal information…', inspect], ['Remove metadata from files…', scrubFiles], ['Always remove metadata when saving', toggleAlways, alwaysOn()], '-', ['Properties…', props], ['Page setup…', () => act('page')]],
   pastesp: () => ['Paste options', ['Keep source formatting', () => paste('keep')], ['Merge formatting', () => paste('merge')], ['Keep text only', () => paste('text')], '-', 'When I press Ctrl+V', ['Keep formatting', () => { pasteDefault = 'keep'; }, pasteDefault === 'keep'], ['Merge formatting', () => { pasteDefault = 'merge'; }, pasteDefault === 'merge'], ['Text only', () => { pasteDefault = 'text'; }, pasteDefault === 'text']],
   case: () => [['Sentence case.', () => act('sent')], ['lowercase', () => act('low')], ['UPPERCASE', () => act('up')], ['Capitalise Each Word', () => act('title')], ['tOGGLE cASE', () => act('tog')]],
   ls: () => [...[1, 1.15, 1.5, 2, 2.5, 3].map(v => [v === 1.15 ? '1.15' : v.toFixed(1), () => lineSpacing(v)]), '-', ['Add space before paragraph', () => paraSpace('sb', 12)], ['Remove space before', () => paraSpace('sb', 0)], ['Add space after paragraph', () => paraSpace('sa', 8)], ['Remove space after', () => paraSpace('sa', 0)]],

@@ -211,6 +211,9 @@ dialog label input[type=checkbox],dialog label input[type=radio]{display:inline-
     <div class="more-menu" id="more-menu" role="menu" hidden>
       <button class="tb mi" id="b-props" title="Document properties" aria-label="Document properties"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/></svg><span>Document properties</span></button>
       <button class="tb mi" id="b-dim" aria-pressed="false" title="Night reading (dark pages)" aria-label="Night reading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span>Night reading</span></button>
+      <button class="tb mi" id="b-fill" title="Fill in this PDF's form, with autofill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg><span>Fill in form</span></button>
+      <button class="tb mi" id="b-scrub" title="Remove author, dates and other hidden details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Remove metadata</span></button>
+      <button class="tb mi" id="b-scrub-always" aria-pressed="false" title="Remove metadata from every PDF, Word file and picture you save or share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Always remove metadata when saving</span></button>
       <button class="tb mi" id="b-hide" title="Hide this document inside an ordinary-looking file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="M4 4l16 16"/></svg><span>Hide inside a file</span></button>
       <button class="tb mi" id="b-reveal" title="Reveal a document hidden in a carrier file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Reveal a hidden file</span></button>
     </div></div>
@@ -429,11 +432,12 @@ function askPassword(wrong){
 }
 async function show(d, name){
   if (doc) { try { await doc.destroy(); } catch(e){} }
-  doc = d; fileName = name; $('#fname').textContent = name; document.title = name.replace(/\.pdf$/i,'') + ' · Termite';
+  const fresh = name !== fileName; doc = d; fileName = name; $('#fname').textContent = name; document.title = name.replace(/\.pdf$/i,'') + ' · Termite';
   viewer.setDocument(d); linkService.setDocument(d, null); findController.setDocument?.(d);
   $('#of').textContent = 'of ' + d.numPages; $('#pg').max = d.numPages;
   setTool('none'); buildThumbs(); buildOutline(); $('#count').textContent = '';
   if ($('#q').value.trim()) runFind(false);
+  d.getFieldObjects?.().then(f => { if (fresh && d === doc && f && Object.keys(f).length && name !== 'welcome.pdf') status('This PDF is a form. Type in it, or use More › Fill in form to autofill it from your details.', 7000); }).catch(() => {});
 }
 eventBus.on('pagesinit', () => { viewer.currentScaleValue = window.innerWidth < 760 ? 'page-width' : 'auto'; });
 eventBus.on('pagechanging', e => { $('#pg').value = e.pageNumber; markThumb(e.pageNumber); $('#b-prev').disabled = e.pageNumber <= 1; $('#b-next').disabled = e.pageNumber >= (doc?.numPages || 1); });
@@ -558,6 +562,7 @@ const HELP = {
 let shareJob = null;
 async function share(job){
   shareJob = job; const keys = Object.keys(job.make);
+  for (const k of keys) { const b = job.make[k].build; if (b.clean) continue; job.make[k].build = Object.assign(async () => { const r = await b(); try { r.blob = await (await import('./privacy.js')).cleanBlob(r.blob, r.filename); } catch (e) {} return r; }, { clean: 1 }); }
   $('#sh-note').textContent = inClaude ? 'Termite runs inside Claude, which can\'t pass a file straight to another app. So: save it first, then pick how to send the saved file.' : android ? 'Tap WhatsApp or Facebook, or Send… for any other app (Gmail, Bluetooth, Drive…).' : window.termiteNet?.shareFile ? 'WhatsApp: tap it and the file is copied, ready to paste into the chat. For email or Bluetooth, save the file first.' : 'Save the file first, then pick how to send the saved file.';
   $('#sh-save').dataset.label = android ? 'Send…' : '1. Save the file to this device';
   $('#sh-h').textContent = 'Send "' + job.name + '"';
@@ -604,6 +609,10 @@ function setMode(m){
 }
 $('#m-pdf').onclick = () => setMode('pdf'); $('#m-write').onclick = () => setMode('write'); $('#m-kiosk').onclick = () => setMode('kiosk');
 let ptools = null; $('#b-tools').onclick = async () => { try { ptools ||= await import('./pdftools.js'); ptools.toggle(); } catch (e) { status('Tools couldn\'t load: ' + (e.message || e), 8000); } };
+const ptool = async id => { try { ptools ||= await import('./pdftools.js'); ptools.run(id); } catch (e) { status('Tools couldn\'t load: ' + (e.message || e), 8000); } };
+$('#b-fill').onclick = () => ptool('fillform'); $('#b-scrub').onclick = () => ptool('scrub');
+$('#b-scrub-always').onclick = async () => { const P = await import('./privacy.js'); const on = !P.always(); P.setAlways(on); $('#b-scrub-always').setAttribute('aria-pressed', String(on)); status(on ? 'From now on, metadata is removed from every PDF, Word file and picture you save or share.' : 'Metadata is kept when saving.', 7000); };
+import('./privacy.js').then(P => $('#b-scrub-always').setAttribute('aria-pressed', String(P.always()))).catch(() => {});
 $('#b-more').onclick = e => { e.stopPropagation(); const m = $('#more-menu'), open = m.hidden; m.hidden = !open; $('#b-more').setAttribute('aria-expanded', String(open)); };
 addEventListener('click', e => { if (!e.target.closest('.more-wrap')) { $('#more-menu').hidden = true; $('#b-more').setAttribute('aria-expanded', 'false'); } });
 $('#more-menu').addEventListener('click', e => { if (e.target.closest('button')) { $('#more-menu').hidden = true; $('#b-more').setAttribute('aria-expanded', 'false'); } });
@@ -611,6 +620,7 @@ $('#b-toword').onclick = () => { if (doc) termite.writer?.fromPdf(doc, fileName)
 async function ask(msg, yes = 'OK'){ return new Promise(res => { const d = $('#dlg-ask'); $('#ask-msg').textContent = msg; $('#ask-yes').textContent = yes;
   const done = v => { d.close(); res(v); }; $('#ask-yes').onclick = () => done(true); $('#ask-no').onclick = () => done(false); d.oncancel = () => done(false); d.showModal(); }); }
 async function save(blob, name){
+  try { blob = await (await import('./privacy.js')).cleanBlob(blob, name); } catch (e) {}
   if (android) { const r = TermiteAndroid.save(await toB64(blob), name, blob.type || 'application/octet-stream'); if (r.startsWith('ok')) { status('Saved "' + name + '" to ' + r.slice(3) + '.', 5000); return true; } status('Couldn\'t save: ' + r.replace(/^error:/, ''), 7000); return false; }
   if (!inClaude) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); status('Saved "' + name + '".'); return true; }
   if (!downloads) { status('Saving isn\'t available in this view. Open Termite from its own page to save or share files.', 7000); return false; }

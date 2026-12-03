@@ -38,9 +38,10 @@ const chk = (name, label, on) => `<label class="k-check"><input type="checkbox" 
 const GROUPS = [
   ['Organise', [['organise', 'Organise pages', 'Reorder, rotate, delete, insert or extract pages'], ['merge', 'Combine files', 'Join several PDFs into one'], ['split', 'Split', 'Break into parts by page ranges'], ['img2pdf', 'Images to PDF', 'Turn photos or scans into a PDF'], ['pdf2img', 'Export as images', 'Save pages as JPG or PNG']]],
   ['Edit', [['retype', 'Cover and retype', 'White out text and type the correction'], ['image', 'Add image', 'Place a picture or logo on a page'], ['stamp', 'Stamp', 'Approved, Paid, Confidential, Draft…'], ['watermark', 'Watermark', 'Diagonal text on every page'], ['numbers', 'Page numbers, header and footer', 'Number pages, add titles or dates']]],
-  ['Sign and protect', [['sign', 'Fill and sign', 'Draw, type or upload your signature'], ['redact', 'Redact', 'Permanently black out private details'], ['protect', 'Password protect', 'Lock with a password (AES-256)'], ['unlock', 'Remove password', 'Save an unlocked copy'], ['compress', 'Reduce file size', 'Make the PDF smaller to send']]],
+  ['Sign and protect', [['sign', 'Fill and sign', 'Draw, type or upload your signature'], ['redact', 'Redact', 'Permanently black out private details'], ['scrub', 'Remove metadata', 'Strip author, dates, hidden data and scripts'], ['scrubfiles', 'Remove metadata from files', 'Clean PDF, Word, Excel, PowerPoint and photos in one go'], ['protect', 'Password protect', 'Lock with a password (AES-256)'], ['unlock', 'Remove password', 'Save an unlocked copy'], ['compress', 'Reduce file size', 'Make the PDF smaller to send']]],
+  ['Forms', [['fillform', 'Fill in form', 'Every field in one list, with autofill from your details'], ['makefill', 'Make fillable (prepare form)', 'Turn blank lines and boxes into fields you can type in'], ['profile', 'My details', 'Your name, address and so on, kept on this device for autofill'], ['flatten', 'Flatten forms', 'Lock filled-in form fields into the page']]],
   ['Comment and mark up', [['note', 'Sticky note', 'Pin a comment to a spot on the page'], ['textmark', 'Underline or strike out', 'Mark the text you selected'], ['shapes', 'Shapes and lines', 'Rectangle, oval, line or arrow'], ['link', 'Add link', 'Make an area open a web page or go to a page']]],
-  ['Document', [['bookmarks', 'Bookmarks', 'Add or edit the bookmarks list'], ['crop', 'Crop pages', 'Trim the margins off pages'], ['props', 'Edit properties', 'Title, author, subject and keywords'], ['flatten', 'Flatten forms', 'Lock filled-in form fields into the page'], ['bates', 'Bates numbering', 'Stamp a running reference number on every page'], ['extract', 'Extract text', 'Save all the text as a .txt file']]],
+  ['Document', [['bookmarks', 'Bookmarks', 'Add or edit the bookmarks list'], ['crop', 'Crop pages', 'Trim the margins off pages'], ['props', 'Edit properties', 'Title, author, subject and keywords'], ['bates', 'Bates numbering', 'Stamp a running reference number on every page'], ['extract', 'Extract text', 'Save all the text as a .txt file']]],
   ['Scan and review', [['ocr', 'Scan to text (OCR)', 'Make scanned pages searchable and copyable'], ['compare', 'Compare two PDFs', 'See what changed between versions'], ['print', 'Print', 'Print the document']]],
 ];
 const drawer = document.createElement('aside'); drawer.className = 'pt-drawer'; drawer.hidden = true; drawer.setAttribute('aria-label', 'All PDF tools');
@@ -182,19 +183,21 @@ function overlay(at, kind, payload, w, h){
   if (kind === 'retype') el.innerHTML = `<div class="pt-txt" contenteditable="true" spellcheck="true">${esc(payload.text || '')}</div>`;
   else if (kind === 'shape') el.innerHTML = shapeSvg(payload);
   else if (kind === 'link') el.innerHTML = `<span class="pt-lnk">${esc(payload.label)}</span>`;
+  else if (kind === 'ftext' || kind === 'fcheck') el.innerHTML = `<span class="pt-lnk">${kind === 'fcheck' ? '☐' : esc(payload.label || 'Text field')}</span>`;
   else el.innerHTML = `<img src="${payload.src}" alt="" draggable="false">`;
   el.insertAdjacentHTML('beforeend', '<i class="pt-rz"></i><button class="pt-x" aria-label="Remove">✕</button>'); at.pg.append(el);
   const item = { el, kind, payload, pageNumber: +at.pg.dataset.pageNumber }; placing.push(item);
   el.querySelector('.pt-x').onclick = () => { el.remove(); placing = placing.filter(p => p !== item); if (!placing.length) bar.hidden = true; };
   let mode = null, sx, sy, ox, oy, ow, oh, ratio = w / h;
   el.addEventListener('pointerdown', e => { if (e.target.classList.contains('pt-x') || (e.target.classList.contains('pt-txt') && !e.altKey && document.activeElement === e.target)) return; mode = e.target.classList.contains('pt-rz') ? 'rz' : 'mv'; sx = e.clientX; sy = e.clientY; ox = el.offsetLeft; oy = el.offsetTop; ow = el.offsetWidth; oh = el.offsetHeight; el.setPointerCapture(e.pointerId); if (mode === 'mv' && kind !== 'retype') e.preventDefault(); });
-  el.addEventListener('pointermove', e => { if (!mode) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (mode === 'mv') { el.style.left = ox + dx + 'px'; el.style.top = oy + dy + 'px'; } else { const nw = Math.max(30, ow + dx); el.style.width = nw + 'px'; el.style.height = (/^(retype|shape|link)$/.test(kind) ? Math.max(kind === 'shape' ? 6 : 18, oh + dy) : nw / ratio) + 'px'; } });
+  el.addEventListener('pointermove', e => { if (!mode) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (mode === 'mv') { el.style.left = ox + dx + 'px'; el.style.top = oy + dy + 'px'; } else { const nw = Math.max(30, ow + dx); el.style.width = nw + 'px'; el.style.height = (/^(retype|shape|link|ftext)$/.test(kind) ? Math.max(kind === 'shape' ? 6 : 18, oh + dy) : nw / ratio) + 'px'; } });
   el.addEventListener('pointerup', () => mode = null);
   if (kind === 'retype') setTimeout(() => el.querySelector('.pt-txt').focus(), 50);
   bar.hidden = false; return item;
 }
+let fieldsAdded = 0;
 async function applyPlacements(){
-  if (!placing.length) return;
+  if (!placing.length) return; fieldsAdded = 0;
   await busy('Applying…', async () => { const { rgb, StandardFonts } = await PL(); const d = await loadDoc(await bytes()); const font = await d.embedFont(StandardFonts.Helvetica); const embedded = new Map();
     for (const it of placing) { const view = T.viewer().getPageView(it.pageNumber - 1), vp = view.viewport, el = it.el;
       const [x1, y1] = vp.convertToPdfPoint(el.offsetLeft, el.offsetTop), [x2, y2] = vp.convertToPdfPoint(el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight);
@@ -202,10 +205,15 @@ async function applyPlacements(){
       if (it.kind === 'retype') { page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) }); const txt = el.querySelector('.pt-txt').innerText.replace(/ /g, ' ').trim(); const size = Math.max(5, parseFloat(getComputedStyle(el.querySelector('.pt-txt')).fontSize) / vp.scale);
         txt.split('\n').forEach((line, i) => page.drawText(line, { x: x + 2, y: y + h - size * (i + 1) - 1 + size * .15, size, font, color: rgb(0, 0, 0) })); continue; }
       if (it.kind === 'shape') { drawShape(page, it.payload, x, y, w, h, rgb); continue; }
+      if (it.kind === 'ftext' || it.kind === 'fcheck') { const form = d.getForm(), taken = new Set(form.getFields().map(f => f.getName())); let nm = (it.payload.label || (it.kind === 'fcheck' ? 'Check' : 'Field')).replace(/[.\s]+/g, ' ').trim().slice(0, 40) || 'Field', k = 1; const b0 = nm; while (taken.has(nm)) nm = `${b0} ${++k}`;
+        if (it.kind === 'fcheck') { const sz = Math.min(w, h); form.createCheckBox(nm).addToPage(page, { x, y, width: sz, height: sz, borderColor: rgb(.3, .3, .3), borderWidth: 1 }); }
+        else { const tf = form.createTextField(nm); tf.addToPage(page, { x, y, width: w, height: h, borderWidth: 0, backgroundColor: rgb(.93, .96, 1) }); tf.setFontSize(Math.max(6, Math.min(12, h * .62))); if (h > 40) tf.enableMultiline(); }
+        fieldsAdded++; continue; }
       if (it.kind === 'link') { addAnnot(d, page, { Type: 'Annot', Subtype: 'Link', Rect: [x, y, x + w, y + h], Border: [0, 0, 0], F: 4, ...(it.payload.page ? { Dest: [d.getPage(Math.min(d.getPageCount(), it.payload.page) - 1).ref, 'Fit'] } : { A: { Type: 'Action', S: 'URI', URI: window.PDFLib.PDFString.of(it.payload.url) } }) }); continue; }
       let img = embedded.get(it.payload.src); if (!img) { const b = await (await fetch(it.payload.src)).arrayBuffer(); img = /^data:image\/png/.test(it.payload.src) ? await d.embedPng(b) : await d.embedJpg(b); embedded.set(it.payload.src, img); }
       page.drawImage(img, { x, y, width: w, height: h }); }
-    placing.forEach(p => p.el.remove()); placing = []; bar.hidden = true; await T.openPdfData(await d.save(), T.pdfName()); status('Applied. Use Save copy to keep it, or Share to send it.', 7000); });
+    placing.forEach(p => p.el.remove()); placing = []; bar.hidden = true; await T.openPdfData(await d.save(), T.pdfName());
+    status(fieldsAdded ? `${fieldsAdded} field${fieldsAdded > 1 ? 's' : ''} added: the form is fillable now. Type in it, or use All tools › Fill in form to autofill it.` : 'Applied. Use Save copy to keep it, or Share to send it.', 8000); });
 }
 async function placeImage(src, w0 = 180){ const im = new Image(); im.src = src; await im.decode(); const at = await waitForPageClick('Click on the page where it should go.'); const w = Math.min(w0, at.pg.clientWidth * .6); overlay(at, 'img', { src }, w, w * im.naturalHeight / im.naturalWidth); }
 async function toPngDataURL(file){ const im = new Image(); im.src = URL.createObjectURL(file); await im.decode(); const c = document.createElement('canvas'); const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/png'); }
@@ -452,5 +460,78 @@ async function extract(){
     await T.save(new Blob([txt], { type: 'text/plain' }), base() + '.txt'); });
 }
 
-const TOOLS = { organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
+/* ---------- forms: fill in, autofill, make fillable ---------- */
+const profFields = (F, p) => `<details class="pt-me"${Object.keys(p).length ? '' : ' open'}><summary>My details for autofill (kept on this device only)</summary><div class="pt-grid2">${F.FIELDS.map(([k, l]) => fld('p_' + k, l, p[k] || '', k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text', 'autocomplete="off"')).join('')}</div></details>`;
+const readProf = (F, form) => { const p = {}; F.FIELDS.forEach(([k]) => { const v = form.querySelector(`[name="p_${k}"]`)?.value.trim(); if (v) p[k] = v; }); return p; };
+async function profile(){ const F = await import('./forms.js'); const p = F.getProfile();
+  const r = await modal('My details', `<p class="muted">Kept only on this device and used to fill in forms (PDF forms and blanks in Word documents). Leave out anything you don't want filled in.</p><div class="pt-grid2">${F.FIELDS.map(([k, l]) => fld(k, l, p[k] || '', k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text', 'autocomplete="off"')).join('')}</div>`, [['clear', 'Forget my details'], ['cancel', 'Cancel'], ['ok', 'Save']], true); if (!r) return;
+  if (r.button === 'clear') { F.setProfile({}); status('Your details were removed from this device.'); return; }
+  const np = {}; F.FIELDS.forEach(([k]) => { if (r[k]?.trim()) np[k] = r[k].trim(); }); F.setProfile(np); status('Saved on this device. Fill in form uses them for autofill.'); }
+async function fillform(){
+  const F = await import('./forms.js'); const { PDFName, PDFBool, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } = await PL();
+  const d = await loadDoc(await bytes()), form = d.getForm(), pageRefs = d.getPages().map(p => p.ref.toString());
+  const fields = form.getFields().map(f => { const type = f instanceof PDFTextField ? 'text' : f instanceof PDFCheckBox ? 'check' : f instanceof PDFRadioGroup ? 'radio' : f instanceof PDFDropdown ? 'drop' : f instanceof PDFOptionList ? 'list' : null; if (!type || f.isReadOnly()) return null;
+    const tu = f.acroField.dict.lookup(PDFName.of('TU')); const label = (tu?.decodeText?.() || '').trim() || F.pretty(f.getName()) || f.getName(); let pg = 0; try { const w = f.acroField.getWidgets()[0]; pg = pageRefs.indexOf(w.P()?.toString()) + 1; } catch (e) {}
+    let val = ''; try { val = type === 'text' ? f.getText() || '' : type === 'check' ? f.isChecked() : type === 'radio' ? f.getSelected() || '' : (f.getSelected() || [])[0] || ''; } catch (e) {}
+    return { f, label, type, val, opts: /radio|drop|list/.test(type) ? f.getOptions() : null, req: f.isRequired(), pg, multi: type === 'text' && f.isMultiline(), max: type === 'text' ? f.getMaxLength() : undefined }; }).filter(Boolean);
+  if (!fields.length) { const go = await modal('Nothing to fill in yet', '<p class="muted">This PDF has no form fields. Make fillable finds the blank lines and boxes on the pages and turns them into fields you can type in.</p>', [['cancel', 'Close'], ['ok', 'Make fillable']]); if (go) await makefill(); return; }
+  const prof = F.getProfile();
+  const row = (x, i) => { const n = 'f' + i, inp = x.type === 'check' ? `<input type="checkbox" name="${n}" ${x.val ? 'checked' : ''}>` : x.opts ? `<select name="${n}"><option value=""></option>${x.opts.map(o => `<option${o === x.val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : x.multi ? `<textarea name="${n}" rows="2">${esc(x.val)}</textarea>` : `<input name="${n}" value="${esc(x.val)}"${x.max ? ` maxlength="${x.max}"` : ''}>`;
+    return `<tr data-i="${i}"${x.req && !x.val ? ' class="need"' : ''}><th>${esc(x.label)}${x.req ? ' <b title="Required">*</b>' : ''}${x.pg ? ` <small>p.${x.pg}</small>` : ''}</th><td>${inp}</td></tr>`; };
+  const p = modal(`Fill in form (${fields.length} field${fields.length > 1 ? 's' : ''})`, `<div class="pt-fillbar"><button type="button" class="btn primary" data-af>Autofill from my details</button><button type="button" class="btn" data-clr>Clear all</button><span class="muted" data-msg></span></div>
+    <div class="pt-fill"><table>${fields.map(row).join('')}</table></div>${profFields(F, prof)}${chk('remember', 'Remember my details on this device', true)}${chk('flat', 'Lock the answers into the page (flatten) after filling', false)}`, [['cancel', 'Cancel'], ['ok', 'Fill in']], true);
+  const f = dlg.querySelector('form'), msg = f.querySelector('[data-msg]');
+  const autofill = () => { const pr = readProf(F, f); let k = 0; fields.forEach((x, i) => { const el = f.querySelector(`[name="f${i}"]`); if (!el || x.type === 'check' || x.type === 'radio') return; if (el.value.trim()) return;
+      const key = F.match(x.label) || F.match(x.f.getName()); if (!key) return; const v = F.value(key, pr); if (!v) return;
+      if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.value && (o.value.toLowerCase() === v.toLowerCase() || o.value.toLowerCase().startsWith(v.toLowerCase()))); if (!o) return; el.value = o.value; } else el.value = x.max ? v.slice(0, x.max) : v;
+      el.closest('tr').classList.remove('need'); el.closest('tr').classList.add('auto'); k++; });
+    msg.textContent = k ? `Filled ${k} field${k > 1 ? 's' : ''}. Check them, then Fill in.` : Object.keys(readProf(F, f)).length ? 'No more fields match your details.' : 'Add your details below first.'; if (!Object.keys(readProf(F, f)).length) f.querySelector('.pt-me').open = true; };
+  f.addEventListener('click', e => { if (e.target.closest('[data-af]')) autofill(); if (e.target.closest('[data-clr]')) { f.querySelectorAll('.pt-fill input, .pt-fill select, .pt-fill textarea').forEach(el => el.type === 'checkbox' ? el.checked = false : el.value = ''); msg.textContent = 'Cleared.'; } });
+  f.addEventListener('input', e => { const tr = e.target.closest('tr[data-i]'); if (tr) tr.classList.toggle('need', fields[+tr.dataset.i].req && !e.target.value?.trim()); });
+  const r = await p; if (!r) return;
+  if (r.remember) F.setProfile({ ...F.getProfile(), ...Object.fromEntries(F.FIELDS.map(([k]) => [k, (r['p_' + k] || '').trim()]).filter(([, v]) => v)) });
+  await busy('Filling in…', async () => { let filled = 0, blanks = 0;
+    fields.forEach((x, i) => { const v = r['f' + i]; try { if (x.type === 'text') x.f.setText(v ? String(v) : undefined); else if (x.type === 'check') v ? x.f.check() : x.f.uncheck(); else if (v) x.f.select(v); else x.f.clear?.(); } catch (e) { console.warn(x.label, e); }
+      if (x.type === 'check' ? v : String(v || '').trim()) filled++; else if (x.req) blanks++; });
+    let u8, flat = r.flat; try { if (flat) form.flatten(); u8 = await d.save(); }
+    catch (e) { form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True); u8 = await d.save({ updateFieldAppearances: false }); if (flat) { flat = false; status('Some answers use letters the form\'s font can\'t draw, so the form was filled but not locked.', 9000); } }
+    await T.openPdfData(u8, T.pdfName()); status(`${filled} of ${fields.length} fields filled${flat ? ' and locked' : ''}.${blanks ? ` ${blanks} required field${blanks > 1 ? 's are' : ' is'} still blank.` : ''} Use Save copy or Share to send it.`, 9000); });
+}
+async function makefill(){
+  const r = await modal('Make fillable', `<p class="muted">Termite finds blank lines (____), empty boxes (☐, □, [ ]) on the pages and puts a field on each. Move, resize or remove them, add more, then Apply to PDF. Scanned pages need Scan to text (OCR) first.</p>`, [['cancel', 'Cancel'], ['text', 'Add a text field myself'], ['check', 'Add a checkbox myself'], ['ok', 'Find blanks']]); if (!r) return;
+  const manual = kind => async () => overlay(await waitForPageClick(`Click where the ${kind === 'fcheck' ? 'checkbox' : 'text field'} should go.`), kind, { label: '' }, kind === 'fcheck' ? 16 : 200, kind === 'fcheck' ? 16 : 22);
+  if (r.button === 'text' || r.button === 'check') { const k = r.button === 'check' ? 'fcheck' : 'ftext'; await manual(k)(); addAnother = manual(k); status('Drag the box where you want it and resize it. Add another, then Apply to PDF.', 7000); return; }
+  await busy('Looking for blanks…', async () => { const pdf = T.pdf(); let found = 0;
+    for (let p = 1; p <= pdf.numPages; p++) { const pv = T.viewer().getPageView(p - 1), vp = pv.viewport, tc = await (await pdf.getPage(p)).getTextContent(); let lineY = null, lineText = '';
+      for (const it of tc.items) { const str = it.str || ''; if (!str) continue; const [, , C, D, E, Fy] = it.transform, fh = Math.hypot(C, D) || 10, wpc = it.width / str.length;
+        if (lineY === null || Math.abs(Fy - lineY) > fh * .5) { lineY = Fy; lineText = ''; }
+        const re = /_{3,}|\[\s{0,6}\]|[☐□▢❏]/g; let m, last = 0;
+        while ((m = re.exec(str))) { const x1 = E + wpc * m.index, x2 = E + wpc * (m.index + m[0].length), box = m[0][0] !== '_';
+          const label = (lineText + str.slice(last, m.index)).replace(/[_☐□▢❏\[\]]+/g, ' ').replace(/[:\s.*]+$/, '').trim().split(/\s{2,}/).pop().slice(-40);
+          const rect = box ? [x1, Fy - fh * .1, x1 + fh * .9, Fy + fh * .8] : [x1, Fy - fh * .2, x2, Fy + fh * 1.05];
+          const [a, b, c, dd] = vp.convertToViewportRectangle(rect), w = Math.abs(c - a), h = Math.abs(dd - b);
+          overlay({ pg: pv.div, x: Math.min(a, c) + w / 2, y: Math.min(b, dd) + h / 2 }, box ? 'fcheck' : 'ftext', { label }, Math.max(box ? 10 : 30, w), Math.max(box ? 10 : 14, h)); found++; last = m.index + m[0].length; }
+        lineText += str + ' '; } }
+    addAnother = manual('ftext');
+    status(found ? `Found ${found} blank${found > 1 ? 's' : ''}. Check the boxes, remove any you don't want (✕), add more, then Apply to PDF.` : 'No blank lines or boxes were found. Use Add another to place fields yourself, then Apply to PDF.', 10000);
+    if (!found) { bar.hidden = false; } });
+}
+
+/* ---------- privacy: remove metadata ---------- */
+async function scrub(){ const P = await import('./privacy.js');
+  const r = await modal('Remove metadata', `<p class="muted">Removes the hidden details a PDF carries: author, title, software, dates, XMP metadata, editing history, names and dates on comments, scripts and attached files. The pages look the same.</p>` + chk('comments', 'Also remove comments, notes and markup', false) + chk('attachments', 'Remove attached files', true) + chk('scripts', 'Remove scripts and automatic actions', true) + chk('always', 'Always remove metadata when saving or sharing any document', P.always()), [['cancel', 'Cancel'], ['ok', 'Remove metadata']]); if (!r) return;
+  P.setAlways(r.always);
+  await busy('Removing metadata…', async () => { const { bytes: out, removed } = await P.scrubPdf(await bytes(), { comments: r.comments, attachments: r.attachments, scripts: r.scripts });
+    await T.openPdfData(out, T.pdfName()); status(removed.length ? `Removed ${removed.join(', ')}. Use Save copy to keep the clean file.` : 'No hidden details found. Use Save copy to keep the file.', 10000); });
+}
+async function scrubfiles(){ const P = await import('./privacy.js'); const files = await pickFiles('.pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png', true); if (!files.length) return;
+  await busy('Cleaning…', async () => { const out = [], lines = [];
+    for (const [i, f] of files.entries()) { status(`Cleaning ${i + 1} of ${files.length}: ${f.name}…`, 0);
+      try { const r = await P.scrubFile(f); out.push([f.name.replace(/(\.[^.]+)$/, ' (clean)$1'), r.blob]); lines.push(`<li><b>${esc(f.name)}</b>: ${r.removed.length ? 'removed ' + esc(r.removed.join(', ')) : 'nothing hidden found'}</li>`); }
+      catch (e) { lines.push(`<li><b>${esc(f.name)}</b>: ${esc(e.message)}</li>`); } }
+    $('#status').classList.add('hide');
+    const ok = await modal('Metadata removed', `<ul class="pt-list">${lines.join('')}</ul><p class="muted">Your original files aren't changed; the clean copies end in "(clean)".</p>`, [['cancel', 'Close'], ['ok', out.length > 1 ? 'Save all (.zip)' : 'Save']]); if (!ok || !out.length) return;
+    if (out.length === 1) await T.save(out[0][1], out[0][0]); else await saveZip(out.map(([n, b]) => [n, b]), 'Clean files.zip'); });
+}
+const TOOLS = { fillform, makefill, profile, scrub, scrubfiles, organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
 export { run };
