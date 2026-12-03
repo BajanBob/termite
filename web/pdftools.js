@@ -39,6 +39,8 @@ const GROUPS = [
   ['Organise', [['organise', 'Organise pages', 'Reorder, rotate, delete, insert or extract pages'], ['merge', 'Combine files', 'Join several PDFs into one'], ['split', 'Split', 'Break into parts by page ranges'], ['img2pdf', 'Images to PDF', 'Turn photos or scans into a PDF'], ['pdf2img', 'Export as images', 'Save pages as JPG or PNG']]],
   ['Edit', [['retype', 'Cover and retype', 'White out text and type the correction'], ['image', 'Add image', 'Place a picture or logo on a page'], ['stamp', 'Stamp', 'Approved, Paid, Confidential, Draft…'], ['watermark', 'Watermark', 'Diagonal text on every page'], ['numbers', 'Page numbers, header and footer', 'Number pages, add titles or dates']]],
   ['Sign and protect', [['sign', 'Fill and sign', 'Draw, type or upload your signature'], ['redact', 'Redact', 'Permanently black out private details'], ['protect', 'Password protect', 'Lock with a password (AES-256)'], ['unlock', 'Remove password', 'Save an unlocked copy'], ['compress', 'Reduce file size', 'Make the PDF smaller to send']]],
+  ['Comment and mark up', [['note', 'Sticky note', 'Pin a comment to a spot on the page'], ['textmark', 'Underline or strike out', 'Mark the text you selected'], ['shapes', 'Shapes and lines', 'Rectangle, oval, line or arrow'], ['link', 'Add link', 'Make an area open a web page or go to a page']]],
+  ['Document', [['bookmarks', 'Bookmarks', 'Add or edit the bookmarks list'], ['crop', 'Crop pages', 'Trim the margins off pages'], ['props', 'Edit properties', 'Title, author, subject and keywords'], ['flatten', 'Flatten forms', 'Lock filled-in form fields into the page'], ['bates', 'Bates numbering', 'Stamp a running reference number on every page'], ['extract', 'Extract text', 'Save all the text as a .txt file']]],
   ['Scan and review', [['ocr', 'Scan to text (OCR)', 'Make scanned pages searchable and copyable'], ['compare', 'Compare two PDFs', 'See what changed between versions'], ['print', 'Print', 'Print the document']]],
 ];
 const drawer = document.createElement('aside'); drawer.className = 'pt-drawer'; drawer.hidden = true; drawer.setAttribute('aria-label', 'All PDF tools');
@@ -60,9 +62,9 @@ async function finish(u8, name, msg){ const choice = await modal('Done', `<p cla
 /* ---------- organise pages ---------- */
 async function organise(){
   const src = await bytes(); const pdf = T.pdf(); const sources = { cur: { u8: src, pdf } };
-  let pages = [...Array(pdf.numPages)].map((_, i) => ({ s: 'cur', i, rot: 0, key: Math.random() })), picked = new Set(), seq = 1;
+  let pageClip = []; let pages = [...Array(pdf.numPages)].map((_, i) => ({ s: 'cur', i, rot: 0, key: Math.random() })), picked = new Set(), seq = 1;
   const ov = document.createElement('div'); ov.className = 'pt-full'; ov.innerHTML = `<div class="pt-fbar"><b>Organise pages</b><span class="muted" id="og-n"></span><span class="sp"></span>
-    <button class="tb" data-a="rl">⟲ Rotate left</button><button class="tb" data-a="rr">⟳ Rotate right</button><button class="tb" data-a="dup">Duplicate</button><button class="tb" data-a="del">Delete</button>
+    <button class="tb" data-a="rl">⟲ Rotate left</button><button class="tb" data-a="rr">⟳ Rotate right</button><button class="tb" data-a="cut">Cut</button><button class="tb" data-a="copy">Copy</button><button class="tb" data-a="paste">Paste</button><button class="tb" data-a="dup">Duplicate</button><button class="tb" data-a="del">Delete</button>
     <button class="tb" data-a="blank">Insert blank</button><button class="tb" data-a="ins">Insert from PDF</button><button class="tb" data-a="ext">Extract selected</button><button class="tb" data-a="all">Select all</button>
     <button class="tb" data-a="cancel">Cancel</button><button class="tb primary" data-a="apply">Apply changes</button></div><p class="muted pt-hint">Click to select (Shift-click for a range). Drag pages to reorder.</p><div class="pt-grid" id="og-grid"></div>`;
   document.body.append(ov); const grid = ov.querySelector('#og-grid'); const thumbs = new Map();
@@ -85,7 +87,10 @@ async function organise(){
   ov.addEventListener('click', async e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'cancel') { ov.remove(); return; }
     if (a === 'all') { if (picked.size === pages.length) picked.clear(); else pages.forEach(p => picked.add(p.key)); }
-    if ((a === 'rl' || a === 'rr' || a === 'del' || a === 'dup' || a === 'ext') && !picked.size) { status('Select pages first.'); return; }
+    if ((a === 'rl' || a === 'rr' || a === 'del' || a === 'dup' || a === 'ext' || a === 'cut' || a === 'copy') && !picked.size) { status('Select pages first.'); return; }
+    if (a === 'copy') { pageClip = selected().map(p => ({ ...p })); status(`${pageClip.length} page${pageClip.length > 1 ? 's' : ''} copied. Select where to paste (after), then Paste.`); return; }
+    if (a === 'cut') { if (picked.size === pages.length) { status('A PDF needs at least one page.'); return; } pageClip = selected().map(p => ({ ...p })); pages = pages.filter(p => !picked.has(p.key)); picked.clear(); status(`${pageClip.length} page${pageClip.length > 1 ? 's' : ''} cut. Select a page to paste after, then Paste.`); }
+    if (a === 'paste') { if (!pageClip.length) { status('Cut or copy some pages first.'); return; } pages.splice(insertAt(), 0, ...pageClip.map(p => ({ ...p, key: Math.random() }))); }
     if (a === 'rl' || a === 'rr') selected().forEach(p => p.rot = (p.rot + (a === 'rr' ? 90 : -90) + 360) % 360);
     if (a === 'del') { if (picked.size === pages.length) { status('A PDF needs at least one page.'); return; } pages = pages.filter(p => !picked.has(p.key)); picked.clear(); }
     if (a === 'dup') { const at = insertAt(); pages.splice(at, 0, ...selected().map(p => ({ ...p, key: Math.random() }))); }
@@ -174,13 +179,16 @@ function waitForPageClick(msg){
     const r = pg.getBoundingClientRect(); res({ pg, x: e.clientX - r.left, y: e.clientY - r.top }); }; host.classList.add('pt-aim'); host.addEventListener('click', h, true); }); }
 function overlay(at, kind, payload, w, h){
   const el = document.createElement('div'); el.className = 'pt-ov ' + kind; el.style.cssText = `left:${Math.max(0, at.x - w / 2)}px;top:${Math.max(0, at.y - h / 2)}px;width:${w}px;height:${h}px`;
-  if (kind === 'retype') el.innerHTML = `<div class="pt-txt" contenteditable="true" spellcheck="true">${esc(payload.text || '')}</div>`; else el.innerHTML = `<img src="${payload.src}" alt="" draggable="false">`;
+  if (kind === 'retype') el.innerHTML = `<div class="pt-txt" contenteditable="true" spellcheck="true">${esc(payload.text || '')}</div>`;
+  else if (kind === 'shape') el.innerHTML = shapeSvg(payload);
+  else if (kind === 'link') el.innerHTML = `<span class="pt-lnk">${esc(payload.label)}</span>`;
+  else el.innerHTML = `<img src="${payload.src}" alt="" draggable="false">`;
   el.insertAdjacentHTML('beforeend', '<i class="pt-rz"></i><button class="pt-x" aria-label="Remove">✕</button>'); at.pg.append(el);
   const item = { el, kind, payload, pageNumber: +at.pg.dataset.pageNumber }; placing.push(item);
   el.querySelector('.pt-x').onclick = () => { el.remove(); placing = placing.filter(p => p !== item); if (!placing.length) bar.hidden = true; };
   let mode = null, sx, sy, ox, oy, ow, oh, ratio = w / h;
   el.addEventListener('pointerdown', e => { if (e.target.classList.contains('pt-x') || (e.target.classList.contains('pt-txt') && !e.altKey && document.activeElement === e.target)) return; mode = e.target.classList.contains('pt-rz') ? 'rz' : 'mv'; sx = e.clientX; sy = e.clientY; ox = el.offsetLeft; oy = el.offsetTop; ow = el.offsetWidth; oh = el.offsetHeight; el.setPointerCapture(e.pointerId); if (mode === 'mv' && kind !== 'retype') e.preventDefault(); });
-  el.addEventListener('pointermove', e => { if (!mode) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (mode === 'mv') { el.style.left = ox + dx + 'px'; el.style.top = oy + dy + 'px'; } else { const nw = Math.max(30, ow + dx); el.style.width = nw + 'px'; el.style.height = (kind === 'retype' ? Math.max(18, oh + dy) : nw / ratio) + 'px'; } });
+  el.addEventListener('pointermove', e => { if (!mode) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (mode === 'mv') { el.style.left = ox + dx + 'px'; el.style.top = oy + dy + 'px'; } else { const nw = Math.max(30, ow + dx); el.style.width = nw + 'px'; el.style.height = (/^(retype|shape|link)$/.test(kind) ? Math.max(kind === 'shape' ? 6 : 18, oh + dy) : nw / ratio) + 'px'; } });
   el.addEventListener('pointerup', () => mode = null);
   if (kind === 'retype') setTimeout(() => el.querySelector('.pt-txt').focus(), 50);
   bar.hidden = false; return item;
@@ -193,6 +201,8 @@ async function applyPlacements(){
       const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1), page = d.getPage(it.pageNumber - 1);
       if (it.kind === 'retype') { page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) }); const txt = el.querySelector('.pt-txt').innerText.replace(/ /g, ' ').trim(); const size = Math.max(5, parseFloat(getComputedStyle(el.querySelector('.pt-txt')).fontSize) / vp.scale);
         txt.split('\n').forEach((line, i) => page.drawText(line, { x: x + 2, y: y + h - size * (i + 1) - 1 + size * .15, size, font, color: rgb(0, 0, 0) })); continue; }
+      if (it.kind === 'shape') { drawShape(page, it.payload, x, y, w, h, rgb); continue; }
+      if (it.kind === 'link') { addAnnot(d, page, { Type: 'Annot', Subtype: 'Link', Rect: [x, y, x + w, y + h], Border: [0, 0, 0], F: 4, ...(it.payload.page ? { Dest: [d.getPage(Math.min(d.getPageCount(), it.payload.page) - 1).ref, 'Fit'] } : { A: { Type: 'Action', S: 'URI', URI: window.PDFLib.PDFString.of(it.payload.url) } }) }); continue; }
       let img = embedded.get(it.payload.src); if (!img) { const b = await (await fetch(it.payload.src)).arrayBuffer(); img = /^data:image\/png/.test(it.payload.src) ? await d.embedPng(b) : await d.embedJpg(b); embedded.set(it.payload.src, img); }
       page.drawImage(img, { x, y, width: w, height: h }); }
     placing.forEach(p => p.el.remove()); placing = []; bar.hidden = true; await T.openPdfData(await d.save(), T.pdfName()); status('Applied. Use Save copy to keep it, or Share to send it.', 7000); });
@@ -341,5 +351,106 @@ async function print(){
     $('#status').classList.add('hide'); await new Promise(r => setTimeout(r, 300)); window.print(); setTimeout(() => area.innerHTML = '', 1000); });
 }
 
-const TOOLS = { organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print };
+/* ---------- comment and mark up: sticky notes, text markup, shapes, links ---------- */
+const P = () => window.PDFLib;
+const hexText = t => P().PDFHexString.fromText(String(t));
+const who = () => { try { return localStorage.getItem('termite.author') || localStorage.getItem('termite.cmt.author') || 'Author'; } catch (e) { return 'Author'; } };
+function addAnnot(d, page, dict){ const ref = d.context.register(d.context.obj(dict)); const ann = page.node.Annots(); if (ann) ann.push(ref); else page.node.set(P().PDFName.of('Annots'), d.context.obj([ref])); return ref; }
+const colour = h => hex(h).map(v => +v.toFixed(3));
+async function reopen(d, msg){ await T.openPdfData(await d.save(), T.pdfName()); status(msg || 'Done. Use Save copy to keep it.', 7000); }
+async function note(){
+  const at = await waitForPageClick('Click where the sticky note should go.'); const pn = +at.pg.dataset.pageNumber, vp = T.viewer().getPageView(pn - 1).viewport;
+  const r = await modal('Sticky note', `<label class="kf"><span>Comment</span><textarea name="t" rows="4"></textarea></label><div class="kf-row">${fld('who', 'Your name', who())}${fld('col', 'Colour', '#ffd43b', 'color')}</div>`, [['cancel', 'Cancel'], ['ok', 'Add note']]); if (!r || !r.t.trim()) return;
+  try { localStorage.setItem('termite.author', r.who.trim() || 'Author'); } catch (e) {}
+  await busy('Adding the note…', async () => { await PL(); const d = await loadDoc(await bytes()); const [x, y] = vp.convertToPdfPoint(at.x, at.y);
+    addAnnot(d, d.getPage(pn - 1), { Type: 'Annot', Subtype: 'Text', Rect: [x, y - 22, x + 22, y], Contents: hexText(r.t.trim()), T: hexText(r.who.trim() || 'Author'), Name: 'Comment', C: colour(r.col), F: 28, M: P().PDFString.fromDate(new Date()), Open: false });
+    await reopen(d, 'Note added. Click its icon to read it; use Save copy to keep it.'); });
+}
+let lastSel = [];
+document.addEventListener('selectionchange', () => { const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return; const host = $('#viewer'); if (!host?.contains(s.anchorNode) || !T.viewer) return;
+  lastSel = [...s.getRangeAt(0).getClientRects()].filter(r => r.width > 1 && r.height > 1).map(q => { const pg = document.elementsFromPoint(q.left + q.width / 2, q.top + q.height / 2).find(e => e.classList?.contains('page')); if (!pg) return null;
+    const n = +pg.dataset.pageNumber, b = pg.getBoundingClientRect(), vp = T.viewer().getPageView(n - 1).viewport, [x1, y1] = vp.convertToPdfPoint(q.left - b.left, q.top - b.top), [x2, y2] = vp.convertToPdfPoint(q.right - b.left, q.bottom - b.top);
+    return { n, r: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)] }; }).filter(Boolean); });
+async function textmark(){
+  if (!lastSel.length) { status('First select some text on the page (with the Select tool), then choose Underline or strike out.', 8000); return; }
+  const r = await modal('Mark the selected text', sel('kind', 'Mark', [['Underline', 'Underline'], ['StrikeOut', 'Strike out'], ['Squiggly', 'Squiggly underline'], ['Highlight', 'Highlight']], 'Underline') + fld('col', 'Colour', '#d1191f', 'color') + fld('c', 'Comment (optional)', ''), [['cancel', 'Cancel'], ['ok', 'Mark']]); if (!r) return;
+  await busy('Marking…', async () => { await PL(); const d = await loadDoc(await bytes()); const byPage = {};
+    for (const q of lastSel) (byPage[q.n] ||= []).push(q.r);
+    let count = 0; for (const [n, rs] of Object.entries(byPage)) { const quads = rs.flatMap(([a, b, c, e]) => [a, e, c, e, a, b, c, b]); const rect = [Math.min(...rs.map(q => q[0])), Math.min(...rs.map(q => q[1])), Math.max(...rs.map(q => q[2])), Math.max(...rs.map(q => q[3]))];
+      addAnnot(d, d.getPage(n - 1), { Type: 'Annot', Subtype: r.kind, Rect: rect, QuadPoints: quads, C: colour(r.col), F: 4, T: hexText(who()), M: P().PDFString.fromDate(new Date()), ...(r.c.trim() ? { Contents: hexText(r.c.trim()) } : {}), ...(r.kind === 'Highlight' ? { CA: .45 } : {}) }); count++; }
+    if (!count) throw new Error('Couldn\'t find the selected text on a page. Select it again.'); lastSel = []; getSelection().removeAllRanges(); await reopen(d, 'Marked. Use Save copy to keep it.'); });
+}
+function shapeSvg(p){ const sw = `stroke="${p.stroke}" stroke-width="${Math.max(1, p.lw)}" vector-effect="non-scaling-stroke" fill="${p.fill || 'none'}"`;
+  const inner = p.shape === 'ellipse' ? `<ellipse cx="50" cy="50" rx="49" ry="49" ${sw}/>` : p.shape === 'line' ? `<line x1="0" y1="50" x2="100" y2="50" ${sw}/>` : p.shape === 'arrow' ? `<line x1="0" y1="50" x2="100" y2="50" ${sw}/><polyline points="88,30 100,50 88,70" ${sw.replace(/fill="[^"]*"/, 'fill="none"')}/>` : `<rect x="1" y="1" width="98" height="98" ${sw}/>`;
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;overflow:visible">${inner}</svg>`; }
+function drawShape(page, p, x, y, w, h, rgb){ const c = rgb(...hex(p.stroke)), f = p.fill ? rgb(...hex(p.fill)) : undefined, bw = Math.max(.5, p.lw);
+  if (p.shape === 'rect') page.drawRectangle({ x, y, width: w, height: h, borderColor: c, borderWidth: bw, color: f, opacity: f ? .85 : undefined });
+  else if (p.shape === 'ellipse') page.drawEllipse({ x: x + w / 2, y: y + h / 2, xScale: w / 2, yScale: h / 2, borderColor: c, borderWidth: bw, color: f, opacity: f ? .85 : undefined });
+  else { const ym = y + h / 2; page.drawLine({ start: { x, y: ym }, end: { x: x + w, y: ym }, thickness: bw, color: c }); if (p.shape === 'arrow') { const a = Math.min(14, w * .2); page.drawLine({ start: { x: x + w, y: ym }, end: { x: x + w - a, y: ym + a * .6 }, thickness: bw, color: c }); page.drawLine({ start: { x: x + w, y: ym }, end: { x: x + w - a, y: ym - a * .6 }, thickness: bw, color: c }); } } }
+async function shapes(){
+  const r = await modal('Shapes and lines', sel('shape', 'Shape', [['rect', 'Rectangle'], ['ellipse', 'Oval'], ['line', 'Line'], ['arrow', 'Arrow']], 'rect') + `<div class="kf-row">${fld('stroke', 'Line colour', '#d1191f', 'color')}${fld('lw', 'Line width', 2, 'number', 'min="0.5" max="20" step="0.5"')}${fld('fill', 'Fill', '#ffe066', 'color')}</div>` + chk('dofill', 'Fill the shape', false), [['cancel', 'Cancel'], ['ok', 'Place']]); if (!r) return;
+  const p = { shape: r.shape, stroke: r.stroke, lw: +r.lw || 2, fill: r.dofill && !/line|arrow/.test(r.shape) ? r.fill : null }, line = /line|arrow/.test(r.shape);
+  const place = async () => overlay(await waitForPageClick('Click where the shape should go. Then drag to move it and drag the corner to resize.'), 'shape', p, 160, line ? 14 : 100);
+  await place(); addAnother = place;
+}
+async function link(){
+  const n = T.pdf().numPages; const r = await modal('Add link', sel('to', 'Link to', [['url', 'A web page or email'], ['page', 'A page in this PDF']], 'url') + fld('url', 'Web address', 'https://') + fld('page', 'Page number', 1, 'number', `min="1" max="${n}"`), [['cancel', 'Cancel'], ['ok', 'Place link area']]); if (!r) return;
+  let url = r.url.trim(); if (r.to === 'url') { if (!url || url === 'https://') { status('Type the web address.'); return; } if (!/^(https?:|mailto:)/i.test(url)) url = (/@/.test(url) ? 'mailto:' : 'https://') + url; }
+  const p = r.to === 'page' ? { page: Math.min(n, Math.max(1, +r.page || 1)), label: '→ page ' + r.page } : { url, label: '🔗 ' + url.replace(/^https?:\/\//, '').slice(0, 40) };
+  const place = async () => overlay(await waitForPageClick('Click the text or picture that should be the link, then resize the box to cover it.'), 'link', p, 180, 26);
+  await place(); addAnother = place;
+}
+
+/* ---------- document: bookmarks, crop, properties, flatten, Bates, extract text ---------- */
+async function bookmarks(){
+  const pdf = T.pdf(), n = pdf.numPages, cur = [];
+  const pageOf = async dest => { try { const dd = typeof dest === 'string' ? await pdf.getDestination(dest) : dest; if (!dd) return 1; return (typeof dd[0] === 'object' ? await pdf.getPageIndex(dd[0]) : dd[0]) + 1; } catch (e) { return 1; } };
+  const walk = async (items, depth) => { for (const it of items || []) { cur.push(`${'  '.repeat(depth)}${it.title} | ${it.dest ? await pageOf(it.dest) : 1}`); await walk(it.items, depth + 1); } };
+  await walk(await pdf.getOutline().catch(() => null), 0);
+  const r = await modal('Bookmarks', `<p class="muted">One bookmark per line: <b>Title | page</b>. Indent with two spaces to put a bookmark inside the one above.</p><label class="kf"><textarea name="t" rows="12" class="pt-text">${esc(cur.join('\n') || `Start | 1\n${n > 1 ? `End | ${n}` : ''}`)}</textarea></label>`, [['clear', 'Remove all'], ['cancel', 'Cancel'], ['ok', 'Save bookmarks']], true); if (!r) return;
+  const root = { kids: [] }, stack = [{ depth: -1, node: root }];
+  if (r.button !== 'clear') for (const line of r.t.split('\n')) { if (!line.trim()) continue; const depth = Math.floor((line.match(/^ */)[0].length) / 2), m = line.trim().match(/^(.*?)\s*\|\s*(\d+)\s*$/); const node = { title: (m ? m[1] : line.trim()) || 'Untitled', page: Math.min(n, Math.max(1, m ? +m[2] : 1)), kids: [] };
+    while (stack.at(-1).depth >= depth) stack.pop(); stack.at(-1).node.kids.push(node); stack.push({ depth, node }); }
+  await busy('Saving bookmarks…', async () => { await PL(); const { PDFName } = P(); const d = await loadDoc(await bytes()), ctx = d.context;
+    if (!root.kids.length) { d.catalog.delete(PDFName.of('Outlines')); await reopen(d, 'Bookmarks removed. Use Save copy to keep it.'); return; }
+    const top = ctx.nextRef(); const count = k => k.reduce((a, x) => a + 1 + count(x.kids), 0);
+    const build = (items, parent) => { const refs = items.map(() => ctx.nextRef());
+      items.forEach((it, i) => { const dict = { Title: hexText(it.title), Parent: parent, Dest: [d.getPage(it.page - 1).ref, 'XYZ', null, null, null] }; if (i > 0) dict.Prev = refs[i - 1]; if (i < items.length - 1) dict.Next = refs[i + 1];
+        if (it.kids.length) { const kr = build(it.kids, refs[i]); dict.First = kr[0]; dict.Last = kr.at(-1); dict.Count = count(it.kids); } ctx.assign(refs[i], ctx.obj(dict)); }); return refs; };
+    const refs = build(root.kids, top); ctx.assign(top, ctx.obj({ Type: 'Outlines', First: refs[0], Last: refs.at(-1), Count: count(root.kids) })); d.catalog.set(PDFName.of('Outlines'), top); d.catalog.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
+    await reopen(d, `${count(root.kids)} bookmark${count(root.kids) > 1 ? 's' : ''} saved. Use Save copy to keep them.`); });
+}
+async function crop(){
+  const n = T.pdf().numPages; const r = await modal('Crop pages', `<p class="muted">How much to trim from each edge, in millimetres. Cropping hides the edges; it doesn't delete what's there.</p><div class="kf-row">${fld('t', 'Top', 10, 'number', 'min="0"')}${fld('b', 'Bottom', 10, 'number', 'min="0"')}${fld('l', 'Left', 10, 'number', 'min="0"')}${fld('r', 'Right', 10, 'number', 'min="0"')}</div>` + fld('pages', 'Pages', `1-${n}`), [['reset', 'Undo cropping'], ['cancel', 'Cancel'], ['ok', 'Crop']], true); if (!r) return;
+  await busy('Cropping…', async () => { await PL(); const d = await loadDoc(await bytes()), mm = v => Math.max(0, +v || 0) * 72 / 25.4;
+    for (const p of parseRanges(r.pages, n)) { const pg = d.getPage(p - 1), mb = pg.getMediaBox(); if (r.button === 'reset') { pg.setCropBox(mb.x, mb.y, mb.width, mb.height); continue; }
+      const w = mb.width - mm(r.l) - mm(r.r), h = mb.height - mm(r.t) - mm(r.b); if (w < 20 || h < 20) throw new Error('That trims away the whole page. Use smaller numbers.'); pg.setCropBox(mb.x + mm(r.l), mb.y + mm(r.b), w, h); }
+    await reopen(d, r.button === 'reset' ? 'Cropping removed. Use Save copy to keep it.' : 'Cropped. Use Save copy to keep it.'); });
+}
+async function props(){
+  const { info } = await T.pdf().getMetadata().catch(() => ({ info: {} }));
+  const r = await modal('Edit properties', fld('title', 'Title', info.Title || '') + fld('author', 'Author', info.Author || '') + fld('subject', 'Subject', info.Subject || '') + fld('keywords', 'Keywords (comma separated)', info.Keywords || '') + fld('creator', 'Made with', info.Creator || ''), [['cancel', 'Cancel'], ['ok', 'Save properties']]); if (!r) return;
+  await busy('Saving…', async () => { await PL(); const d = await loadDoc(await bytes()); d.setTitle(r.title.trim(), { showInWindowTitleBar: !!r.title.trim() }); d.setAuthor(r.author.trim()); d.setSubject(r.subject.trim()); d.setKeywords(r.keywords.split(',').map(s => s.trim()).filter(Boolean)); d.setCreator(r.creator.trim()); d.setProducer('Termite'); d.setModificationDate(new Date());
+    await reopen(d, 'Properties saved. Use Save copy to keep them.'); });
+}
+async function flatten(){
+  if (!(await T.ask('Flatten the form? The filled-in answers become part of the page and can\'t be changed any more.', 'Flatten'))) return;
+  await busy('Flattening…', async () => { await PL(); const d = await loadDoc(await bytes()); const f = d.getForm(); const k = f.getFields().length; if (!k) { status('This PDF has no form fields.'); return; } f.flatten(); await reopen(d, `${k} form field${k > 1 ? 's' : ''} flattened. Use Save copy to keep it.`); });
+}
+async function bates(){
+  const n = T.pdf().numPages; const r = await modal('Bates numbering', `<div class="kf-row">${fld('prefix', 'Prefix', 'DOC')}${fld('start', 'Start at', 1, 'number', 'min="0"')}${fld('digits', 'Digits', 6, 'number', 'min="1" max="12"')}${fld('suffix', 'Suffix', '')}</div><div class="kf-row">${sel('pos', 'Position', [['br', 'Bottom right'], ['bc', 'Bottom centre'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left']], 'br')}${fld('size', 'Text size', 9, 'number', 'min="5" max="24"')}${fld('col', 'Colour', '#000000', 'color')}</div>` + fld('pages', 'Pages', `1-${n}`), [['cancel', 'Cancel'], ['ok', 'Number pages']], true); if (!r) return;
+  await busy('Numbering…', async () => { const { StandardFonts, rgb } = await PL(); const d = await loadDoc(await bytes()), f = await d.embedFont(StandardFonts.Helvetica), size = +r.size || 9, c = rgb(...hex(r.col)); let k = +r.start || 0; const list = parseRanges(r.pages, n);
+    for (const p of list) { const pg = d.getPage(p - 1), { width, height } = pg.getSize(), t = `${r.prefix}${String(k++).padStart(+r.digits || 6, '0')}${r.suffix}`, tw = f.widthOfTextAtSize(t, size), m = 20;
+      const x = r.pos.endsWith('r') ? width - m - tw : r.pos.endsWith('l') ? m : (width - tw) / 2, y = r.pos[0] === 't' ? height - m - size : m;
+      pg.drawRectangle({ x: x - 3, y: y - 3, width: tw + 6, height: size + 5, color: rgb(1, 1, 1), opacity: .85 }); pg.drawText(t, { x, y, size, font: f, color: c }); }
+    await reopen(d, `Numbered ${list.length} page${list.length > 1 ? 's' : ''}: ${r.prefix}${String(+r.start || 0).padStart(+r.digits || 6, '0')}${r.suffix} onwards. Use Save copy to keep it.`); });
+}
+async function extract(){
+  await busy('Reading the text…', async () => { const pdf = T.pdf(), out = [];
+    for (let p = 1; p <= pdf.numPages; p++) { status(`Reading page ${p} of ${pdf.numPages}…`, 0); const tc = await (await pdf.getPage(p)).getTextContent(); let t = ''; for (const it of tc.items) { t += it.str || ''; if (it.hasEOL) t += '\n'; } out.push(`--- Page ${p} ---\n${t.trim()}`); }
+    const txt = out.join('\n\n'); if (!txt.replace(/--- Page \d+ ---/g, '').trim()) { status('No text found. If this is a scan, use Scan to text (OCR) first.', 8000); return; }
+    await T.save(new Blob([txt], { type: 'text/plain' }), base() + '.txt'); });
+}
+
+const TOOLS = { organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
 export { run };

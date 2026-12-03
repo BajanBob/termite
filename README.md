@@ -10,23 +10,27 @@ Termite reads, marks up and fills PDFs, writes Word documents, and includes **Ki
 - Highlight, draw and add text, fill in forms, then save a copy.
 - **Edit as Word** turns a PDF's text into an editable document.
 - **All tools:**
-  - **Organise:** organise pages (drag to reorder, rotate, delete, duplicate, insert blank or from another PDF, extract), combine files, split, images to PDF, export as images.
+  - **Organise:** organise pages (drag to reorder, rotate, cut, copy and paste, delete, duplicate, insert blank or from another PDF, extract), combine files, split, images to PDF, export as images.
   - **Edit:** cover and retype, add image, stamps (Approved, Paid, Confidential…), watermark, page numbers with headers and footers.
+  - **Comment and mark up:** sticky notes, underline, strike out, squiggly and highlight on selected text (real PDF annotations), shapes and lines (rectangle, oval, line, arrow), and links to a web page or another page.
+  - **Document:** create or edit bookmarks (nested), crop pages, edit properties (title, author, subject, keywords), flatten forms, Bates numbering, extract all text to .txt.
   - **Sign and protect:** fill and sign (draw, type or upload a signature), redact (true removal; pages are rebuilt), password protect (AES-256), remove password, reduce file size.
   - **Scan and review:** scan to text (on-device OCR, makes scans searchable or sends the text to Word mode), compare two PDFs, print.
 
 ### Word
-- Open and edit .docx files with styles, fonts, colours, lists, tables, pictures, links and page breaks.
-- Find and replace, and see a word count.
-- Save as .docx or make a PDF.
-- **Templates:** letter, memo, CV, invoice, report, meeting minutes and a two-column newsletter.
-- **Layout:** page setup (A4, Letter, Legal, A5; portrait or landscape; margins), headers and footers with page numbers, one to three columns, line spacing and paragraph spacing.
-- **Insert:** contents page (a real Word table of contents), footnotes, comments (saved as real Word comments), symbols, date and a signature line.
-- **Table tools:** add or delete rows and columns, and shade the header row.
-- **Text tools:** change case and a format painter.
-- **Review:** comments panel, read aloud, and word count with reading time.
-- **✨ AI:** improve, fix grammar, shorten, lengthen, change tone, summarise, translate, continue writing or ask anything. It uses Kiosk's AI coalition.
-- **Print:** in the Windows and Linux apps.
+Word mode has a Word-style ribbon with a **File** menu and eight tabs.
+
+- **File:** new, open, templates, save as Word (.docx), PDF, plain text, web page (.html) or Markdown, share, print and document properties (title, author, subject, keywords).
+- **Home:** cut, copy and paste (keep formatting, merge formatting or text only, and a default for Ctrl+V), format painter, fonts and sizes with grow and shrink, bold, italic, underline, strikethrough, superscript, subscript, colour, highlight, change case, bullets, numbering, indents, alignment, line and paragraph spacing, borders, shading, checklists, sort, formatting marks (¶), styles (Title, Subtitle, Heading 1–4, Quote, Caption, Code), find and replace, go to, select all.
+- **Insert:** cover pages, blank page, page break, tables, text box, pictures, shapes, icons, charts (column, bar, line, pie, doughnut), links, bookmarks, cross-references, comments, header and footer, page numbers, WordArt, drop cap, date and time, signature line, text from another file, equations, symbols and lines.
+- **Design:** themes (fonts and heading colours), paragraph spacing for the whole document, templates, watermarks (preset or custom), page colour and page borders.
+- **Layout:** margins, orientation, paper size (A3, A4, A5, B5, Letter, Legal, Tabloid, Executive, DL, C5 and No. 10 envelopes, or custom), columns, page, column and section breaks, hyphenation, paragraph indents and spacing, first-line and hanging indents, picture position and size, alt text, rotate, and table rows and columns.
+- **References:** table of contents, footnotes, citations and bibliography (APA, MLA, Harvard, Chicago), captions with automatic numbers, table of figures and cross-references.
+- **Mailings:** mail merge from a CSV or Excel list (or type one), edit and filter recipients, address block, greeting line, merge fields, preview each record, then merge to one document, one PDF, separate Word files or email messages. Also envelopes and label sheets (A4 and Letter sizes).
+- **Review:** spell check, thesaurus (AI), word count, read aloud, translate, ✨ AI writing help, comments (new, delete, previous, next), **track changes** with accept and reject (saved as real Word revisions), markup views, compare two versions, restrict editing (read-only).
+- **View:** read mode, print layout, web layout, outline, focus mode, navigation pane with search, page boundaries, gridlines, formatting marks, zoom (100%, page width, one page), dark page and full screen.
+
+Everything saves into real Word files: tracked changes, comments, footnotes, bookmarks, merge fields, watermarks, page colour and borders, column breaks, paragraph borders and shading, and document properties. Print works in the Windows and Linux apps.
 
 ### Kiosk
 | Studio | What it does |
