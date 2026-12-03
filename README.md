@@ -14,7 +14,8 @@ Termite reads, marks up and fills PDFs, writes Word documents, and includes **Ki
   - **Edit:** cover and retype, add image, stamps (Approved, Paid, Confidential…), watermark, page numbers with headers and footers.
   - **Comment and mark up:** sticky notes, underline, strike out, squiggly and highlight on selected text (real PDF annotations), shapes and lines (rectangle, oval, line, arrow), and links to a web page or another page.
   - **Document:** create or edit bookmarks (nested), crop pages, edit properties (title, author, subject, keywords), flatten forms, Bates numbering, extract all text to .txt.
-  - **Sign and protect:** fill and sign (draw, type or upload a signature), redact (true removal; pages are rebuilt), password protect (AES-256), remove password, reduce file size.
+  - **Forms:** fill in form (every field in one list, with autofill from your details kept on this device, required fields flagged, optional flatten), make fillable (finds ____ lines and ☐ / [ ] boxes and turns them into fields, or place fields yourself), my details.
+  - **Sign and protect:** fill and sign (draw, type or upload a signature), redact (true removal; pages are rebuilt), remove metadata, password protect (AES-256), remove password, reduce file size.
   - **Scan and review:** scan to text (on-device OCR, makes scans searchable or sends the text to Word mode), compare two PDFs, print.
 
 ### Word
@@ -29,6 +30,14 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 - **Mailings:** mail merge from a CSV or Excel list (or type one), edit and filter recipients, address block, greeting line, merge fields, preview each record, then merge to one document, one PDF, separate Word files or email messages. Also envelopes and label sheets (A4 and Letter sizes).
 - **Review:** spell check, thesaurus (AI), word count, read aloud, translate, ✨ AI writing help, comments (new, delete, previous, next), **track changes** with accept and reject (saved as real Word revisions), markup views, compare two versions, restrict editing (read-only).
 - **View:** read mode, print layout, web layout, outline, focus mode, navigation pane with search, page boundaries, gridlines, formatting marks, zoom (100%, page width, one page), dark page and full screen.
+
+- **Forms and privacy:** Fill in (Home tab or File menu) finds ____ lines, [placeholders], {{fields}}, <<fields>> and ☐ boxes and fills them, with autofill from your details. Remove personal information clears properties, names and dates on comments and changes, and camera and location details in pictures.
+
+### Privacy: remove metadata
+- **Remove metadata** from the open PDF (author, title, software, dates, XMP, editing history, names and dates on comments, scripts, attached files; optionally comments) or Word document.
+- **Remove metadata from files:** clean any number of PDF, Word, Excel, PowerPoint, JPG and PNG files at once; clean copies end in "(clean)".
+- **Always remove metadata when saving** (PDF › More, or Word › File): every PDF, Word file and picture you save or share is cleaned automatically.
+- It all runs on your device; nothing is uploaded.
 
 Everything saves into real Word files: tracked changes, comments, footnotes, bookmarks, merge fields, watermarks, page colour and borders, column breaks, paragraph borders and shading, and document properties. Print works in the Windows and Linux apps.
 
