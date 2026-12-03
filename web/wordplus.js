@@ -16,15 +16,28 @@ const exec = (c, v = null) => { restore(); document.execCommand('styleWithCSS', 
 /* ---------- page settings ---------- */
 const DEF = { size: 'A4', orient: 'portrait', margins: [1, 1, 1, 1], cols: 1, header: { text: '', align: 'center' }, footer: { text: '', align: 'center' }, titlePg: false };
 let ps = { ...DEF }; try { ps = { ...DEF, ...JSON.parse(localStorage.getItem('termite.page') || '{}') }; } catch (e) {}
-const IN = { A4: [8.27, 11.69], Letter: [8.5, 11], Legal: [8.5, 14], A5: [5.83, 8.27] };
-T.page = { get: () => ps };
+const IN = { A4: [8.27, 11.69], Letter: [8.5, 11], Legal: [8.5, 14], A5: [5.83, 8.27], A3: [11.69, 16.54], B5: [6.93, 9.84], Tabloid: [11, 17], Executive: [7.25, 10.5], DL: [8.66, 4.33], C5: [9.02, 6.38], No10: [9.5, 4.13] };
+const pageIn = () => { let [w, h] = ps.size === 'Custom' && ps.custom ? ps.custom : (IN[ps.size] || IN.A4); if (!/^(DL|C5|No10|Custom)$/.test(ps.size) && (ps.orient === 'landscape') !== (w > h)) [w, h] = [h, w]; return [w, h]; };
+T.page = { get: () => ps, sizes: IN, inches: pageIn };
+function wmSvg(w, h, wm){ const W = Math.round(w * 96), H = Math.round(h * 96), t = esc(wm.text), diag = wm.layout !== 'horiz', len = diag ? Math.hypot(W, H) * .75 : W * .8, fs = Math.min(150, Math.round(len / Math.max(3, wm.text.length * .62)));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><text x="${W / 2}" y="${H / 2}" font-family="Calibri,Arial,sans-serif" font-weight="700" font-size="${fs}" fill="${wm.color || '#c0c0c0'}" fill-opacity="${(wm.op ?? 35) / 100}" text-anchor="middle" dominant-baseline="middle"${diag ? ` transform="rotate(${-Math.round(Math.atan2(H, W) * 180 / Math.PI)} ${W / 2} ${H / 2})"` : ''}>${t}</text></svg>`; }
+T.page.wmSvg = wmSvg;
 function applyPage(){
-  let [w, h] = IN[ps.size] || IN.A4; if (ps.orient === 'landscape') [w, h] = [h, w];
+  let [w, h] = pageIn();
   ed.style.width = Math.round(w * 96) + 'px'; ed.style.minHeight = Math.round(h * 96) + 'px';
   const [t, r, b, l] = ps.margins.map(v => Math.round(v * 96) + 'px');
   if (innerWidth > 760) { ed.style.padding = `${t} ${r} ${b} ${l}`; ed.style.setProperty('--mt', t); ed.style.setProperty('--mb', b); ed.style.setProperty('--ml', l); ed.style.setProperty('--mr', r); }
   ed.style.columnCount = ps.cols > 1 ? ps.cols : ''; ed.style.columnGap = ps.cols > 1 ? '0.4in' : '';
   const prev = o => o?.text ? o.text.replace(/\{page\}/g, '1').replace(/\{pages\}/g, '#').replace(/\{date\}/g, new Date().toLocaleDateString()).replace(/\{title\}/g, $('#w-name').value) : '';
+  const layers = [], sizes = []; const PH = Math.round(h * 96);
+  if (ps.wm?.text) { layers.push(`url("data:image/svg+xml,${encodeURIComponent(wmSvg(w, h, ps.wm))}")`); sizes.push(`${Math.round(w * 96)}px ${PH}px`); }
+  if (ed.classList.contains('bounds')) { layers.push(`repeating-linear-gradient(to bottom, transparent 0 ${PH - 2}px, #9aa3ad ${PH - 2}px ${PH}px)`); sizes.push('auto'); }
+  const reps = layers.map(() => 'repeat-y');
+  if (ed.classList.contains('grid')) { layers.push('linear-gradient(#e3e9f0 1px, transparent 1px)', 'linear-gradient(90deg, #e3e9f0 1px, transparent 1px)'); sizes.push('24px 24px', '24px 24px'); reps.push('repeat', 'repeat'); }
+  ed.style.backgroundImage = layers.join(','); ed.style.backgroundSize = sizes.join(','); ed.style.backgroundRepeat = reps.join(',');
+  ed.style.backgroundColor = ps.bg || '';
+  const bd = ps.border; ed.style.outline = bd && bd.style && bd.style !== 'none' ? `${bd.w || 2}px ${bd.style} ${bd.color || '#333'}` : ''; ed.style.outlineOffset = ed.style.outline ? '-32px' : '';
+  ed.style.hyphens = ps.hyph ? 'auto' : ''; ed.lang ||= document.documentElement.lang || 'en';
   ed.dataset.hdr = prev(ps.header); ed.dataset.ftr = prev(ps.footer); ed.dataset.hal = ps.header.align; ed.dataset.fal = ps.footer.align;
   if (!ed.dataset.hdr) delete ed.dataset.hdr; if (!ed.dataset.ftr) delete ed.dataset.ftr;
   try { localStorage.setItem('termite.page', JSON.stringify(ps)); } catch (e) {}
@@ -107,7 +120,7 @@ async function templates(){
 /* ---------- page setup, header and footer, columns, spacing ---------- */
 async function pageSetup(){
   const m = ps.margins;
-  const r = await modal('Page setup', sel('size', 'Paper size', [['A4', 'A4'], ['Letter', 'US Letter'], ['Legal', 'US Legal'], ['A5', 'A5']], ps.size) + sel('orient', 'Orientation', [['portrait', 'Portrait'], ['landscape', 'Landscape']], ps.orient)
+  const r = await modal('Page setup', sel('size', 'Paper size', [['A4', 'A4'], ['A3', 'A3'], ['A5', 'A5'], ['B5', 'B5'], ['Letter', 'Letter'], ['Legal', 'Legal'], ['Tabloid', 'Tabloid'], ['Executive', 'Executive'], ['DL', 'DL envelope'], ['C5', 'C5 envelope'], ['No10', 'No. 10 envelope']], ps.size) + sel('orient', 'Orientation', [['portrait', 'Portrait'], ['landscape', 'Landscape']], ps.orient)
     + `<div class="kf-row">${fld('t', 'Top margin (in)', m[0], 'number', 'step="0.1" min="0.2" max="3"')}${fld('b', 'Bottom', m[2], 'number', 'step="0.1" min="0.2" max="3"')}${fld('l', 'Left', m[3], 'number', 'step="0.1" min="0.2" max="3"')}${fld('r', 'Right', m[1], 'number', 'step="0.1" min="0.2" max="3"')}</div>`
     + sel('cols', 'Columns', [['1', 'One'], ['2', 'Two'], ['3', 'Three']], String(ps.cols)), [['narrow', 'Narrow margins'], ['cancel', 'Cancel'], ['ok', 'Apply']], true);
   if (!r) return; ps.size = r.size; ps.orient = r.orient; ps.cols = +r.cols;
@@ -245,7 +258,7 @@ $('#wp-print').onclick = () => {
   if (window.claude) { status('Claude pages can\'t print. Use Make PDF and print that from your device, or use the Termite app.', 8000); return; }
   if (window.TermiteAndroid) { status('To print on Android, use Make PDF, then Share it to your printer app.', 8000); return; }
   let area = $('#print-area'); if (!area) { area = document.createElement('div'); area.id = 'print-area'; document.body.append(area); }
-  let [w, h] = IN[ps.size] || IN.A4; if (ps.orient === 'landscape') [w, h] = [h, w];
+  let [w, h] = pageIn();
   let st = $('#wp-print-style'); if (!st) { st = document.createElement('style'); st.id = 'wp-print-style'; document.head.append(st); }
   st.textContent = `@page{size:${w}in ${h}in;margin:${ps.margins[0]}in ${ps.margins[1]}in ${ps.margins[2]}in ${ps.margins[3]}in}`;
   area.innerHTML = `<div class="paper printing" style="position:static;width:auto;padding:0;column-count:${ps.cols > 1 ? ps.cols : 'auto'}">${ed.innerHTML}</div>`;
@@ -256,4 +269,6 @@ $('#wp-print').onclick = () => {
 /* ---------- start ---------- */
 applyPage(); renumber();
 $('#w-name').addEventListener('change', applyPage);
+T.wp = { act, modal, ask, fld, sel, esc, applyPage, ps: () => ps, restore, exec, changed, blocksInSelection, updateToc, renumber, drawComments, toggleComments,
+  saved: () => saved, setSaved: r => { saved = r; } };
 export default { applyPage };
