@@ -9,7 +9,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
     "dist:linux": "electron-builder --linux --publish never"
   },
   "devDependencies": {
@@ -25,9 +25,9 @@
       { "ext": "pdf", "name": "PDF document", "role": "Viewer", "mimeType": "application/pdf" },
       { "ext": "docx", "name": "Word document", "role": "Editor", "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }
     ],
-    "win": { "target": ["nsis", "portable"], "icon": "build/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Termite-Setup-${version}.${ext}", "shortcutName": "Termite" },
-    "portable": { "artifactName": "Termite-${version}-portable.exe" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Termite-Setup-${version}-64bit.${ext}", "shortcutName": "Termite" },
+    "portable": { "artifactName": "Termite-${version}-64bit-portable.exe" },
     "linux": { "target": ["AppImage", "deb"], "category": "Office", "icon": "build/icon.png", "maintainer": "BajanBob <bajanbob@users.noreply.github.com>", "artifactName": "Termite-${version}-${arch}.${ext}" }
   }
 }

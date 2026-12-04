@@ -93,8 +93,8 @@ Get the zips from the [Releases page](../../releases):
 
 | File | What it is |
 |---|---|
-| Termite-Windows-Installer.zip | Installer. It adds Termite to the Start menu and opens PDF and .docx files. |
-| Termite-Windows-Portable.zip | A single .exe that runs without installing. |
+| Termite-Windows-64bit-Installer.zip | 64-bit installer for Windows 10 and 11. It adds Termite to the Start menu and opens PDF and .docx files. |
+| Termite-Windows-64bit-Portable.zip | A single 64-bit .exe that runs without installing. |
 | Termite-Linux.zip | An AppImage (run `chmod +x` on it, then run it) and a .deb (`sudo apt install ./Termite-*.deb`). |
 | Termite-Android.zip | Termite.apk for Android 7 and later. It installs over earlier versions. |
 

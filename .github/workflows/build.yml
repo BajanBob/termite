@@ -27,8 +27,8 @@ jobs:
       - name: Zip
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/Termite-Setup-*.exe -DestinationPath Termite-Windows-Installer.zip
-          Compress-Archive -Path dist/Termite-*-portable.exe -DestinationPath Termite-Windows-Portable.zip
+          Compress-Archive -Path dist/Termite-Setup-*-64bit.exe -DestinationPath Termite-Windows-64bit-Installer.zip
+          Compress-Archive -Path dist/Termite-*-64bit-portable.exe -DestinationPath Termite-Windows-64bit-Portable.zip
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Termite-Windows-*.zip" }
 
@@ -75,7 +75,7 @@ jobs:
           files: "*.zip"
           body: |
             Termite 1.9: remove metadata from PDFs, Word, Excel, PowerPoint and photos (one at a time, in batches, or automatically on every save and share), and complete forms: fill in every PDF field with autofill from your details, make flat PDFs fillable, and fill in blanks and placeholders in Word documents. Also in 1.8: Word mode gets a Word-style ribbon (File, Home, Insert, Design, Layout, References, Mailings, Review, View) with clipboard, cover pages, shapes, charts, watermarks, page colour and borders, citations and captions, mail merge with envelopes and labels, track changes, compare, read mode and a navigation pane. PDF tools add sticky notes, underline and strike-out, shapes, links, bookmarks, crop, properties, flatten forms, Bates numbering and text extraction. Plus everything from earlier versions: Acrobat-style PDF tools, Word tools, Kiosk AI studios, Matrix and Smart Send. © 2026 Kammie Holder, Ai Innovation Studio.
-            - Termite-Windows-Installer.zip: unzip and run Termite-Setup to install (adds a Start menu entry).
-            - Termite-Windows-Portable.zip: unzip and run the .exe, no install needed.
+            - Termite-Windows-64bit-Installer.zip (64-bit Windows 10 and 11): unzip and run Termite-Setup to install (adds a Start menu entry).
+            - Termite-Windows-64bit-Portable.zip: unzip and run the .exe, no install needed.
             - Termite-Linux.zip: an AppImage (make it executable and run it) and a .deb for Debian/Ubuntu.
             - Termite-Android.zip: unzip on the phone and tap Termite.apk to install.
