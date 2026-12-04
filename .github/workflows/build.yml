@@ -8,11 +8,11 @@ on:
     inputs:
       release_tag:
         description: Release tag
-        default: termite-v1.9
+        default: termite-v1.9.1
 permissions:
   contents: write
 env:
-  TAG: ${{ github.event.inputs.release_tag || 'termite-v1.9' }}
+  TAG: ${{ github.event.inputs.release_tag || 'termite-v1.9.1' }}
 
 jobs:
   windows:
