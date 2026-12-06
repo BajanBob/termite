@@ -226,3 +226,17 @@ body.w-read .wfoot,body.w-focus .wfoot{display:none}
 .pt-fill td{padding:4px 8px}.pt-fill tr{border-bottom:1px solid var(--line)}.pt-fill td input:not([type=checkbox]),.pt-fill td select,.pt-fill td textarea{width:100%;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 8px;font:inherit}.pt-fill td textarea{height:auto;padding:6px 8px}
 .pt-fill tr.need th{color:var(--danger)}.pt-fill tr.auto td input,.pt-fill tr.auto td select{background:var(--amber-soft)}
 .pt-list{margin:0;padding-left:18px;line-height:1.5;max-height:46vh;overflow:auto}
+
+/* Edit menu and spelling pane */
+#wbar .wedit{font-weight:600}
+.wr-spell{left:auto;right:12px;width:300px}
+.wr-spell .sp-body{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px}
+.wr-spell .sp-kind{margin:0;font-weight:700;font-size:13px}.wr-spell .sp-red{color:#c0392b}.wr-spell .sp-blue{color:#2f6fd6}
+.wr-spell .sp-ctx{margin:0;padding:8px 10px;background:var(--desk);border-radius:8px;font-size:13px;line-height:1.5;word-break:break-word}
+.wr-spell .sp-ctx mark{background:#ffe066;color:#000;border-bottom:2px wavy #c0392b;border-radius:2px}
+.wr-spell .sp-sug{display:flex;flex-wrap:wrap;gap:4px}.wr-spell .sp-sug .tb{border:1px solid var(--line);height:30px}.wr-spell .sp-sug .tb.on{border-color:var(--amber);background:var(--amber-soft);font-weight:600}
+.wr-spell .sp-acts{display:flex;flex-wrap:wrap;gap:6px}.wr-spell .sp-acts .btn{padding:6px 10px;font-size:12.5px}
+.wr-spell .sp-done{font-weight:700;color:#2b8a3e;margin:6px 0}
+.wr-spell .sp-foot{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:4px}.wr-spell .sp-foot select{height:32px;width:100%}
+.sp-langs{max-height:45vh;overflow:auto}
+@media (max-width:760px){.wr-spell{left:12px;right:12px;width:auto;top:auto;height:48vh}}
