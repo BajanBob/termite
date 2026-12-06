@@ -26,7 +26,8 @@ const panel = document.createElement('div'); panel.className = 'wpanel'; panel.s
 const keep = [...bar.children]; bar.classList.add('tabbed'); bar.append(top, panel);
 const fileBtn = Object.assign(document.createElement('button'), { className: 'tb wfile', textContent: 'File ▾', title: 'File: new, open, save as, print, properties' }); fileBtn.dataset.dd = 'file';
 const quick = document.createElement('div'); quick.className = 'grp'; quick.setAttribute('aria-label', 'Quick access');
-top.append($('#w-name'), fileBtn, quick, tabs);
+const editBtn = Object.assign(document.createElement('button'), { className: 'tb wedit', textContent: 'Edit ▾', title: 'Edit: undo, cut, copy, paste, find, spelling' }); editBtn.dataset.dd = 'edit';
+top.append($('#w-name'), fileBtn, editBtn, quick, tabs);
 quick.append($('#w-save'), $('#w-undo'), $('#w-redo'), $('#wp-print'));
 $('#w-save').textContent = 'Save'; $('#w-save').classList.remove('primary'); $('#w-save').insertAdjacentHTML('afterbegin', icon('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3M7 21v-7h10v7"/>'));
 
@@ -52,6 +53,7 @@ paraG.querySelector('.wgb').insertAdjacentHTML('beforeend', D('ls', '', 'Line an
   + B('checklist', '', 'Checklist: add or tick a box', '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m4 8 1.5 1.5L8 6M12 8h9M3 16h6M12 16h9"/>') + D('sort', '', 'Sort', '<path d="M7 4v16M4 17l3 3 3-3M14 6h7M14 12h5M14 18h3"/>') + B('marks', '¶', 'Show or hide formatting marks'));
 group('Home', 'Styles', old('w-style'), D('stylesmore', 'More', 'More styles'));
 group('Home', 'Editing', old('w-find'), B('fillin', 'Fill in', 'Fill in blanks, [placeholders] and ☐ boxes, with autofill from your details'), B('goto', 'Go to', 'Go to a page, heading, bookmark… (Ctrl+G)'), B('selall', 'Select all', 'Select all (Ctrl+A)'));
+group('Home', 'Proofing', B('spelling2', 'Spelling', 'Spelling and grammar check (F7)', '<path d="M4 16 8 6l4 10M5.5 12.5h5M14 14l3 3 5-6"/>'));
 
 /* ---------- INSERT ---------- */
 group('Insert', 'Pages', D('cover', 'Cover page', 'Insert a cover page'), B('blankpg', 'Blank page', 'Insert a blank page'), old('w-pb'));
@@ -86,7 +88,7 @@ group('Mailings', 'Preview results', B('preview', 'Preview', 'Show real data in 
 group('Mailings', 'Finish', D('finish', 'Finish & merge', 'Make the merged letters'));
 
 /* ---------- REVIEW ---------- */
-group('Review', 'Proofing', B('spell', 'Spelling', 'Turn spell check underlines on or off', '<path d="M4 16 8 6l4 10M5.5 12.5h5M14 14l3 3 5-6"/>'), B('thesaurus', 'Thesaurus', 'Other words for the selected word (AI)'), B('wordcount', 'Word count', 'Words, characters, reading time'));
+group('Review', 'Proofing', B('spelling', 'Spelling & grammar', 'Check spelling and grammar (F7)', '<path d="M4 16 8 6l4 10M5.5 12.5h5M14 14l3 3 5-6"/>'), B('spell', 'As you type', 'Underline mistakes as you type'), D('spelllang', 'Language', 'Spelling language and dictionaries'), B('thesaurus', 'Thesaurus', 'Other words for the selected word (AI)'), B('wordcount', 'Word count', 'Words, characters, reading time'));
 group('Review', 'Speech & language', B('read', 'Read aloud', 'Read the text aloud'), B('translate', 'Translate', 'Translate the selection (AI)'), D('ai', '✨ AI', 'AI writing help'));
 group('Review', 'Comments', B('comment2', 'New', 'New comment on the selection'), B('delcmt', 'Delete', 'Delete this comment (or all)'), B('prevcmt', '◀', 'Previous comment'), B('nextcmt', '▶', 'Next comment'), B('showcmts', 'Show', 'Show the comments pane'));
 group('Review', 'Tracking', B('track', 'Track changes', 'Record insertions and deletions (Ctrl+Shift+E)', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), D('markup', 'Markup', 'How changes are shown'), B('author', 'Name', 'Your name on changes and comments'));
@@ -567,7 +569,7 @@ const A = {
   preview: () => { if (!needList()) return; mm.preview = !mm.preview; showRecord(); }, mmfirst: () => { mm.cur = 0; mm.preview = true; showRecord(); }, mmlast: () => { mm.cur = active().length - 1; mm.preview = true; showRecord(); },
   mmprev: () => { mm.cur = Math.max(0, mm.cur - 1); mm.preview = true; showRecord(); }, mmnext: () => { mm.cur = Math.min(active().length - 1, mm.cur + 1); mm.preview = true; showRecord(); },
   mmfind: async () => { if (!needList()) return; const q = await W.ask('Find a recipient', 'Name or any detail'); if (!q) return; const i = active().findIndex(r => Object.values(r).join(' ').toLowerCase().includes(q.toLowerCase())); if (i < 0) { status('No one matches.'); return; } mm.cur = i; mm.preview = true; showRecord(); },
-  spell, thesaurus, wordcount: () => act('stats'), read: () => act('read'), translate: () => act('ai:translate'), delcmt: delComment, prevcmt: () => cmtNav(-1), nextcmt: () => cmtNav(1), showcmts: () => act('cmts'),
+  spell, thesaurus, spelling: () => spellPane(), spelling2: () => spellPane(), wordcount: () => act('stats'), read: () => act('read'), translate: () => act('ai:translate'), delcmt: delComment, prevcmt: () => cmtNav(-1), nextcmt: () => cmtNav(1), showcmts: () => act('cmts'),
   track: () => setTracking(!tracking), author: setAuthor, accept: () => resolveHere(true), reject: () => resolveHere(false),
   acceptall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, true); status(`Accepted ${l.length} changes.`); },
   rejectall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, false); status(`Rejected ${l.length} changes.`); },
@@ -577,7 +579,11 @@ const A = {
   z100: () => zoomTo(1), zwidth: () => zoomTo(stageW() / ed.offsetWidth), zpage: () => zoomTo(Math.min(stageW() / ed.offsetWidth, ($('#wstage').clientHeight - 40) / (T.page.inches()[1] * 96))),
   night: () => toggleBtn('night', ed.classList.toggle('night')), full: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => status('Full screen isn\'t allowed in this view.')); },
 };
+const spellMod = () => import('./spell.js');
+async function spellPane(){ const m = await spellMod(); m.isOpen() ? m.close() : m.open(); }
 const DD = {
+  edit: () => [['Undo', () => $('#w-undo').click()], ['Redo', () => $('#w-redo').click()], '-', ['Cut', () => copySel(true)], ['Copy', () => copySel(false)], ['Paste', () => paste(pasteDefault)], ['Paste as plain text', () => paste('text')], ['Paste and merge formatting', () => paste('merge')], ['Select all', A.selall], '-', ['Find…', () => $('#w-find').click()], ['Replace…', () => $('#w-find').click()], ['Go to…', goTo], '-', ['Spelling and grammar…  (F7)', spellPane], ['Check spelling as you type', spell, ed.spellcheck !== false], ['Spelling language…', async () => (await spellMod()).chooseLanguage()], ['Your dictionary…', async () => (await spellMod()).editDictionary()], '-', ['Fill in the blanks…', fillIn], ['Format painter', () => $('#wp-paint')?.click()]],
+  spelllang: () => [['Spelling language…', async () => (await spellMod()).chooseLanguage()], ['Your dictionary…', async () => (await spellMod()).editDictionary()]],
   file: () => [['New', () => $('#w-new').click()], ['Open…', () => $('#b-open').click()], ['New from template…', () => act('tpl')], '-', ['Save as Word (.docx)', () => $('#w-save').click()], ['Save as PDF', () => saveAs('pdf')], ['Save as plain text (.txt)', () => saveAs('txt')], ['Save as web page (.html)', () => saveAs('html')], ['Save as Markdown (.md)', () => saveAs('md')], '-', ['Make PDF and open it', () => $('#w-pdf').click()], ['Share…', () => $('#w-share').click()], ['Print', () => $('#wp-print').click()], '-', ['Fill in the blanks…', fillIn], ['My details (for autofill)…', myDetails], '-', ['Remove personal information…', inspect], ['Remove metadata from files…', scrubFiles], ['Always remove metadata when saving', toggleAlways, alwaysOn()], '-', ['Properties…', props], ['Page setup…', () => act('page')]],
   pastesp: () => ['Paste options', ['Keep source formatting', () => paste('keep')], ['Merge formatting', () => paste('merge')], ['Keep text only', () => paste('text')], '-', 'When I press Ctrl+V', ['Keep formatting', () => { pasteDefault = 'keep'; }, pasteDefault === 'keep'], ['Merge formatting', () => { pasteDefault = 'merge'; }, pasteDefault === 'merge'], ['Text only', () => { pasteDefault = 'text'; }, pasteDefault === 'text']],
   case: () => [['Sentence case.', () => act('sent')], ['lowercase', () => act('low')], ['UPPERCASE', () => act('up')], ['Capitalise Each Word', () => act('title')], ['tOGGLE cASE', () => act('tog')]],

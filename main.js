@@ -1,5 +1,5 @@
 // Termite desktop (Windows and Linux): shows the same app as the web version, served from the app's own files.
-const { app, BrowserWindow, protocol, net, shell, Menu, ipcMain, session } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, Menu, ipcMain, session, clipboard } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -176,8 +176,25 @@ app.whenReady().then(() => {
   const external = url => { if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); };
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); external(url); } });
+  // Right-click menu: spelling suggestions and "Add to dictionary", then undo, cut, copy, paste and select all (labels follow the computer's language).
+  win.webContents.on('context-menu', (e, p) => {
+    const m = [];
+    if (p.misspelledWord) {
+      for (const w of (p.dictionarySuggestions || []).slice(0, 6)) m.push({ label: w, click: () => win.webContents.replaceMisspelling(w) });
+      if (!(p.dictionarySuggestions || []).length) m.push({ label: 'No suggestions', enabled: false });
+      m.push({ label: 'Add to dictionary', click: () => session.defaultSession.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
+    }
+    if (p.isEditable) m.push({ role: 'undo', enabled: p.editFlags.canUndo }, { role: 'redo', enabled: p.editFlags.canRedo }, { type: 'separator' }, { role: 'cut', enabled: p.editFlags.canCut }, { role: 'copy', enabled: p.editFlags.canCopy }, { role: 'paste', enabled: p.editFlags.canPaste }, { role: 'pasteAndMatchStyle', enabled: p.editFlags.canPaste }, { type: 'separator' }, { role: 'selectAll' });
+    else if (p.selectionText && p.selectionText.trim()) m.push({ role: 'copy' }, { role: 'selectAll' });
+    if (p.linkURL && /^(https?|mailto):/i.test(p.linkURL)) m.push({ type: 'separator' }, { label: 'Open link', click: () => external(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) });
+    if (m.length) Menu.buildFromTemplate(m).popup({ window: win });
+  });
   win.webContents.on('did-finish-load', () => { if (pending) { openInPage(pending); pending = null; } });
   win.loadURL('app://termite/index.html');
 });
 
+// Spell checker for Word mode's Spelling and grammar pane: which languages, choosing them, and the user's dictionary.
+ipcMain.handle('spell-langs', () => ({ available: session.defaultSession.availableSpellCheckerLanguages || [], current: session.defaultSession.getSpellCheckerLanguages() }));
+ipcMain.handle('spell-set', (e, langs) => { const ok = (session.defaultSession.availableSpellCheckerLanguages || []); const pick = (Array.isArray(langs) ? langs : []).filter(l => ok.includes(l)); if (pick.length) session.defaultSession.setSpellCheckerLanguages(pick); return session.defaultSession.getSpellCheckerLanguages(); });
+ipcMain.handle('spell-add', (e, w) => typeof w === 'string' && w.length < 100 ? session.defaultSession.addWordToSpellCheckerDictionary(w) : false);
 app.on('window-all-closed', () => app.quit());
