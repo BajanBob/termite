@@ -16,6 +16,7 @@ const ICON = {
   jingle: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   video: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3z"/>',
   voice: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
+  phoneguard: '<path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/>',
   ai: '<path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><circle cx="12" cy="12" r="4"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/>',
 };
@@ -29,6 +30,7 @@ const STUDIOS = [
   { id: 'picture', name: 'Picture Editor', blurb: 'Crop, adjust, filters, text, drawing, AI captions.', keys: /photo|picture|image|crop|edit (a|my) (pic|photo)|filter|resize|jpe?g|png/ },
   { id: 'jingle', name: 'Jingle & Music Studio', blurb: 'Lyrics, chords and melody played by a built-in band.', keys: /jingle|song|music|lyrics|melody|tune|beat|advert(isement)? song|radio ad/ },
   { id: 'voice', name: 'VoiceOver', blurb: 'Scripts voiced by AI voices, your own recording or a hired actor.', keys: /voice.?over|narrat|voice actor|narrator|read (it|this) aloud|voice for|announcer/ },
+  { id: 'phoneguard', name: 'PhoneGuard', blurb: 'Explain a phone spyware scan, spot false alarms and write a PDF analysis.', keys: /phone ?guard|spyware|stalkerware|pegasus|hacked phone|phone (scan|security)|malware|trojan|is my phone/ },
   { id: 'video', name: 'Video & Movie Maker', blurb: 'Clips, photos, titles, captions and music to video.', keys: /video|movie|film|clip|reel|tiktok|youtube|status|slideshow|montage/ },
 ];
 const FIELD = { matrix: '#mx-in', harry: '#h-ask', pitch: '#p-one', brochure: '#b-what', plan: '#bp-what', jingle: '#j-msg', voice: '#vo-brief' };
@@ -90,6 +92,7 @@ async function mountStudio(id){
   else if (['picture', 'jingle', 'video'].includes(id)) apis[id] = (await import('./media.js'))[id](p, K) || null;
   else if (id === 'voice') apis[id] = (await import('./voice.js')).voice(p, K);
   else if (id === 'matrix') apis[id] = (await import('./matrix.js')).matrix(p, K);
+  else if (id === 'phoneguard') apis[id] = (await import('./phoneguard.js')).phoneguard(p, K);
   else if (id === 'home') apis[id] = home(p); else if (id === 'ai') apis[id] = aiPane(p); else if (id === 'about') apis[id] = about(p);
   return apis[id];
 }
