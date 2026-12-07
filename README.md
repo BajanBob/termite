@@ -8,6 +8,7 @@ Termite reads, marks up and fills PDFs, writes Word documents, and includes **Ki
 - Open any PDF, including password-protected ones.
 - Search the text, view thumbnails and bookmarks, zoom and rotate.
 - Highlight, draw and add text, fill in forms, then save a copy.
+- **Edit PDF** (new in 1.12): press Edit or E, click any line of text and change it in place. The original letters are removed from the page itself, not just covered, and the new text keeps a matching font, size and colour. Resize, bold, italicise, recolour or delete lines, or add new text anywhere. Any language works: letters the standard PDF fonts can't draw are added as sharp pictures.
 - **Edit as Word** turns a PDF's text into an editable document.
 - **All tools:**
   - **Organise:** organise pages (drag to reorder, rotate, cut, copy and paste, delete, duplicate, insert blank or from another PDF, extract), combine files, split, images to PDF, export as images.

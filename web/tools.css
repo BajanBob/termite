@@ -240,3 +240,17 @@ body.w-read .wfoot,body.w-focus .wfoot{display:none}
 .wr-spell .sp-foot{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:4px}.wr-spell .sp-foot select{height:32px;width:100%}
 .sp-langs{max-height:45vh;overflow:auto}
 @media (max-width:760px){.wr-spell{left:12px;right:12px;width:auto;top:auto;height:48vh}}
+/* Edit PDF (1.12) */
+.pe-layer{position:absolute;inset:0;z-index:30;pointer-events:auto;cursor:text}
+.pe-line{position:absolute;border-radius:2px;outline:1px dashed transparent;cursor:text}
+body.pe-on .pe-line{outline-color:rgba(64,128,255,.35)}
+.pe-line:hover{outline:1.5px solid #3b82f6;background:rgba(59,130,246,.08)}
+.pe-ed{position:absolute;white-space:pre;outline:1.5px solid #3b82f6;border-radius:2px;box-sizing:border-box;padding:0 1px;cursor:text;z-index:2}
+.pe-ed:focus{outline:2px solid #2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.2)}
+.pe-ed.pe-del{text-decoration:line-through;opacity:.45;outline-color:#dc2626}
+.pe-mini{display:flex;gap:2px;align-items:center;flex-wrap:wrap;border-right:1px solid var(--line);padding-right:6px;margin-right:2px}
+.pe-mini[hidden]{display:none}.pe-mini .tb{min-width:30px;height:30px;padding:0 6px}.pe-mini select{height:30px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.pe-mini .pe-col input{width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer}
+.pe-mini [aria-pressed=true]{background:var(--amber);color:var(--on-amber)}
+.pe-bar [aria-pressed=true]{background:var(--amber);color:var(--on-amber)}
+body.pe-on .textLayer,body.pe-on .annotationEditorLayer{pointer-events:none}
