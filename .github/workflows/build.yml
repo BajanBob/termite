@@ -8,11 +8,11 @@ on:
     inputs:
       release_tag:
         description: Release tag
-        default: termite-v1.11.0
+        default: termite-v1.12.0
 permissions:
   contents: write
 env:
-  TAG: ${{ github.event.inputs.release_tag || 'termite-v1.11.0' }}
+  TAG: ${{ github.event.inputs.release_tag || 'termite-v1.12.0' }}
 
 jobs:
   windows:
@@ -70,11 +70,11 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: Termite 1.11
+          name: Termite 1.12
           target_commitish: ${{ github.sha }}
           files: "*.zip"
           body: |
-            Termite 1.11: Word mode gets an Edit menu (undo, cut, copy, paste and paste options, select all, find, replace, go to) and a Spelling and grammar pane (F7) that works offline, with English (US and UK) built in and any other language from a free Hunspell dictionary; the desktop app adds right-click spelling suggestions, cut, copy and paste. Earlier, Termite 1.10: new PhoneGuard studio in Kiosk. Open a PhoneGuard spyware-scan report, see each finding explained, known false alarms set aside (Samsung preloads, Android system services that share names with iPhone spyware indicators, work/school device management), and create a documented PDF analysis that opens right in Termite.
+            Termite 1.12: Edit PDF. Press Edit (or E) in the PDF toolbar, click any line of text and change it in place, like Acrobat's Edit PDF: the original letters are taken out of the page itself (not just covered), and the new text is drawn in a matching font, size and colour. You can make text bigger or smaller, bold or italic, change its colour or font, delete a line, or add new text anywhere. Letters the standard fonts can't draw (Chinese, Arabic, Hindi, emoji and more) are added as sharp pictures, so any language works. Earlier, Termite 1.11: Word mode gets an Edit menu (undo, cut, copy, paste and paste options, select all, find, replace, go to) and a Spelling and grammar pane (F7) that works offline, with English (US and UK) built in and any other language from a free Hunspell dictionary; the desktop app adds right-click spelling suggestions, cut, copy and paste. Earlier, Termite 1.10: new PhoneGuard studio in Kiosk. Open a PhoneGuard spyware-scan report, see each finding explained, known false alarms set aside (Samsung preloads, Android system services that share names with iPhone spyware indicators, work/school device management), and create a documented PDF analysis that opens right in Termite.
             Termite 1.9: remove metadata from PDFs, Word, Excel, PowerPoint and photos (one at a time, in batches, or automatically on every save and share), and complete forms: fill in every PDF field with autofill from your details, make flat PDFs fillable, and fill in blanks and placeholders in Word documents. Also in 1.8: Word mode gets a Word-style ribbon (File, Home, Insert, Design, Layout, References, Mailings, Review, View) with clipboard, cover pages, shapes, charts, watermarks, page colour and borders, citations and captions, mail merge with envelopes and labels, track changes, compare, read mode and a navigation pane. PDF tools add sticky notes, underline and strike-out, shapes, links, bookmarks, crop, properties, flatten forms, Bates numbering and text extraction. Plus everything from earlier versions: Acrobat-style PDF tools, Word tools, Kiosk AI studios, Matrix and Smart Send. © 2026 Kammie Holder, Ai Innovation Studio.
             - Termite-Windows-64bit-Installer.zip (64-bit Windows 10 and 11): unzip and run Termite-Setup to install (adds a Start menu entry).
             - Termite-Windows-64bit-Portable.zip: unzip and run the .exe, no install needed.
