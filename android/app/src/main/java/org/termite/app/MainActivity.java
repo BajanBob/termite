@@ -199,8 +199,9 @@ public class MainActivity extends Activity {
                     java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                     c.setRequestMethod(method); c.setConnectTimeout(20000); c.setReadTimeout(180000);
                     JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
+                    boolean b64 = h.has("X-Termite-Body-B64"); h.remove("X-Termite-Body-B64");   // audio uploads arrive base64-encoded
                     java.util.Iterator<String> it = h.keys(); while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }
-                    if (!"GET".equals(method) && body != null && !body.isEmpty()) { c.setDoOutput(true); try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); } }
+                    if (!"GET".equals(method) && body != null && !body.isEmpty()) { c.setDoOutput(true); try (OutputStream o = c.getOutputStream()) { o.write(b64 ? Base64.decode(body, Base64.DEFAULT) : body.getBytes("UTF-8")); } }
                     status = c.getResponseCode();
                     InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
                     ByteArrayOutputStream out = new ByteArrayOutputStream(); if (in != null) { byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); in.close(); }

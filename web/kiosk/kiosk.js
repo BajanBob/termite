@@ -16,12 +16,14 @@ const ICON = {
   jingle: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   video: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3z"/>',
   voice: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
+  meetings: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/><circle cx="9" cy="12" r="2.2" fill="currentColor"/>',
   phoneguard: '<path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/>',
   ai: '<path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><circle cx="12" cy="12" r="4"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/>',
 };
 const STUDIOS = [
   { id: 'matrix', name: 'Matrix', blurb: 'Claude, DeepSeek and DaVinci: chat with one, or ask all three side by side.', keys: /\bmatrix\b|\bclaude\b|deep ?seek|da ?vinci|chat with|ask (an? )?ai|\bassistant\b|brainstorm|explain|summari[sz]e|compare (the )?answers/ },
+  { id: 'meetings', name: 'Meetings', blurb: 'Record Zoom, Teams, Meet or any call: transcript, notes and action items.', keys: /meeting|zoom|teams|google meet|webex|record (a |the )?(call|meeting)|transcri|minutes|action items/ },
   { id: 'harry', name: 'Harry the Accountant', blurb: 'Spreadsheets with an AI accountant. Give him files and a job.', keys: /harry|spreadsheet|excel|xlsx|sheet|account|bookkeep|reconcil|p&l|profit and loss|balance sheet|ledger|invoice|expense|budget|cash ?flow|vat|tax/ },
   { id: 'finance', name: 'Financial Analysis', blurb: 'NPV, IRR, loans, break-even, ratios, forecasts.', keys: /npv|irr|loan|mortgage|break.?even|ratio|forecast|depreciat|investment|roi|payback|interest/ },
   { id: 'pitch', name: 'Pitch Deck Agent', blurb: 'An investor-ready deck, saved as PowerPoint or PDF.', keys: /pitch|deck|slides?|investor|presentation|powerpoint/ },
@@ -93,6 +95,7 @@ async function mountStudio(id){
   else if (id === 'voice') apis[id] = (await import('./voice.js')).voice(p, K);
   else if (id === 'matrix') apis[id] = (await import('./matrix.js')).matrix(p, K);
   else if (id === 'phoneguard') apis[id] = (await import('./phoneguard.js')).phoneguard(p, K);
+  else if (id === 'meetings') apis[id] = (await import('./meetings.js')).meetings(p, K);
   else if (id === 'home') apis[id] = home(p); else if (id === 'ai') apis[id] = aiPane(p); else if (id === 'about') apis[id] = about(p);
   return apis[id];
 }
@@ -170,6 +173,7 @@ function about(p){
   <div class="k-card"><h4>License</h4><p><b>Termite and Kiosk © 2026 Kammie Holder, Ai Innovation Studio.</b><br>Licensed under the Apache License, Version 2.0.</p></div>
   <div class="k-card"><h4>How the smart features work</h4><ul>
     <li><b>Agentic:</b> Harry and the writing agents plan, act, check their own results and fix errors before handing over.</li>
+    <li><b>Meetings:</b> records Zoom, Teams, Google Meet, Webex or any call (on Windows: the computer's sound plus your microphone), transcribes it with Groq's free Whisper and writes notes, decisions and action items. It starts only after you confirm people know, and a red bar shows while it records.</li>
     <li><b>Matrix:</b> three assistants. Claude (Anthropic) and DeepSeek connect to their own services; DaVinci is Termite's own creative director and runs on any AI you connect. Ask one, or all three side by side and blend the best.</li>
     <li><b>Coalition AI:</b> Claude, Venice AI, DeepSeek and free models (OpenRouter, Groq, Gemini, Ollama), with automatic fallback or a council that merges answers.</li>
     <li><b>Predictive:</b> Harry's forecasts test several methods on your own recent figures and pick the most accurate; anomaly checks flag unusual numbers.</li>
@@ -180,4 +184,5 @@ function about(p){
 }
 
 show('home');
+T.kioskGo = id => show(id);
 export default { show };

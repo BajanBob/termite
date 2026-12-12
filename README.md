@@ -78,6 +78,14 @@ Keys are stored only on your device. The desktop and Android apps send AI reques
 ### Every day
 A **hint of the day** pops up once a day. Click it to dismiss it.
 
+### Meetings (in Kiosk)
+Record **Zoom, Microsoft Teams, Google Meet, Webex, Slack huddles, WhatsApp calls** or any other meeting, then get a transcript, AI notes (summary, decisions, action items, open questions), a follow-up email, and answers to questions about the meeting. Everything can open in Word.
+- **Windows:** records the computer's sound (what every meeting app plays) plus your microphone as separate tracks, so the transcript shows *You* and *Others*. Optional screen recording. Termite notices when a meeting starts and offers to record. It never starts by itself.
+- **Linux:** pick a "Monitor of …" sound device as the meeting sound.
+- **Android:** microphone only (Android doesn't allow apps to record other apps' calls).
+- **Any file:** transcribe a saved Zoom/Teams recording, phone memo or video.
+- Transcripts use **Groq's free Whisper** (add a free Groq key in AI settings). You confirm everyone knows before recording, and a red bar shows while it records. Meetings are kept only on your device.
+
 ### Matrix (in Kiosk)
 Three AI assistants in one place: **Claude** (Anthropic), **DeepSeek** and **DaVinci**, Termite's own creative director, which runs on any AI you connect. Chat with one, or ask **all three** the same question, see the answers side by side, and blend the best into one. Tick "Include my open document" to ask about the PDF or Word file you have open. Answers can be copied, opened in Word or read aloud. Claude works with no key inside the Claude app; elsewhere add an Anthropic key. DeepSeek needs a DeepSeek API key (Kiosk › AI settings). **Free AI** is a fourth assistant that only uses free models (Gemini, Groq, OpenRouter, Ollama). If a paid service runs out of credit, free models take its seat automatically (DeepSeek's seat uses DeepSeek's free model on OpenRouter when one is offered), and **Free AI only** in Matrix or AI settings turns paid services off completely.
 

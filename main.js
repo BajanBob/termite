@@ -1,5 +1,5 @@
 // Termite desktop (Windows and Linux): shows the same app as the web version, served from the app's own files.
-const { app, BrowserWindow, protocol, net, shell, Menu, ipcMain, session, clipboard } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, Menu, ipcMain, session, clipboard, desktopCapturer } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -30,6 +30,7 @@ app.on('second-instance', (e, argv) => {
 const AI_HOSTS = /^https:\/\/(api\.anthropic\.com|api\.venice\.ai|api\.deepseek\.com|openrouter\.ai|api\.groq\.com|api\.elevenlabs\.io|generativelanguage\.googleapis\.com)\/|^http:\/\/(localhost|127\.0\.0\.1):11434\//;
 ipcMain.handle('termite-net', async (e, url, { method = 'POST', headers = {}, body, binary = false } = {}) => {
   if (!AI_HOSTS.test(url)) return { status: 403, text: JSON.stringify({ error: { message: 'Termite only talks to known AI services.' } }) };
+  if (headers['X-Termite-Body-B64']) { delete headers['X-Termite-Body-B64']; body = Buffer.from(String(body || ''), 'base64'); }   // audio uploads
   try { const r = await net.fetch(url, { method, headers, body: method === 'GET' ? undefined : body });
     if (binary && r.ok) return { status: r.status, b64: Buffer.from(await r.arrayBuffer()).toString('base64') };
     return { status: r.status, text: await r.text() }; }
@@ -156,6 +157,38 @@ ipcMain.handle('termite-open-app', async (e, target, opts = {}) => {
   return { ok: false };
 });
 
+// Which meeting apps are in a call right now. Only process names and window titles are read; nothing is recorded here.
+const MEETING_RULES = [
+  ['Zoom', (p, t) => p.has('cpthost') || /zoom (meeting|webinar)/i.test(t)],
+  ['Microsoft Teams', (p, t) => /(meeting|call)[^\n]*\|[^\n]*microsoft teams/i.test(t)],
+  ['Google Meet', (p, t) => /\bmeet - [a-z]{3}-[a-z]{4}-[a-z]{3}\b|google meet/i.test(t)],
+  ['Webex', (p, t) => p.has('ciscocollabhost') || p.has('webexmta') || p.has('atmgr') || /webex meeting/i.test(t)],
+  ['GoTo Meeting', p => p.has('g2mcomm') || p.has('g2mui')],
+  ['Slack huddle', (p, t) => p.has('slack') && /huddle/i.test(t)],
+  ['Skype call', (p, t) => /skype[^\n]*call|call[^\n]*skype/i.test(t)],
+  ['WhatsApp call', (p, t) => /whatsapp[^\n]*(voice|video) call|(voice|video) call[^\n]*whatsapp/i.test(t)],
+  ['RingCentral', (p, t) => /ringcentral[^\n]*(meeting|video)/i.test(t)],
+  ['Discord call', (p, t) => p.has('discord') && /voice connected/i.test(t)]
+];
+function listWindows() {
+  if (process.platform === 'win32') return new Promise(res => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    "Get-Process | ForEach-Object { $_.ProcessName + '|' + $_.MainWindowTitle }"], { timeout: 15000, windowsHide: true, maxBuffer: 4 << 20 }, (err, out) => res(err ? '' : String(out))));
+  if (process.platform === 'linux') return new Promise(res => execFile('ps', ['-eo', 'comm='], { timeout: 8000 }, (err, out) => {
+    const procs = err ? '' : String(out).split('\n').map(x => x.trim() + '|').join('\n');
+    execFile('wmctrl', ['-l'], { timeout: 5000 }, (e2, w) => res(procs + '\n' + (e2 ? '' : String(w).split('\n').map(l => '|' + l.replace(/^\S+\s+\S+\s+\S+\s+/, '')).join('\n'))));
+  }));
+  return Promise.resolve('');
+}
+ipcMain.handle('termite-focus', e => { if (fromApp(e) && win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+ipcMain.handle('termite-meetings-running', async e => {
+  if (!fromApp(e)) return [];
+  const raw = await listWindows(), procs = new Set(), titles = [];
+  for (const line of raw.split(/\r?\n/)) { const i = line.indexOf('|'); if (i < 0) continue;
+    const p = line.slice(0, i).trim().toLowerCase().replace(/\.exe$/, ''); if (p) procs.add(p); const t = line.slice(i + 1).trim(); if (t) titles.push(t); }
+  const t = titles.join('\n');
+  return MEETING_RULES.filter(([, test]) => { try { return test(procs, t); } catch (err) { return false; } }).map(([name]) => name);
+});
+
 app.whenReady().then(() => {
   protocol.handle('app', req => {
     let p = decodeURIComponent(new URL(req.url).pathname);
@@ -166,8 +199,17 @@ app.whenReady().then(() => {
   });
   Menu.setApplicationMenu(null);
   // Microphone for VoiceOver recording; nothing else is granted.
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(perm === 'media' && (details.mediaTypes || []).every(t => t === 'audio') && wc.getURL().startsWith('app://')));
-  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => perm === 'media' && String(origin).startsWith('app://'));
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(wc.getURL().startsWith('app://') && ((perm === 'media' && (details.mediaTypes || []).every(t => t === 'audio')) || perm === 'display-capture' || perm === 'notifications')));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => (perm === 'media' || perm === 'display-capture' || perm === 'notifications') && String(origin).startsWith('app://'));
+  // Meetings: "this computer's sound" = the main screen plus Windows' loopback audio, which carries Zoom, Teams, Meet and every other app.
+  session.defaultSession.setDisplayMediaRequestHandler((req, cb) => {
+    if (!req.frame || !String(req.frame.url).startsWith('app://')) return cb({});
+    desktopCapturer.getSources({ types: ['screen'] }).then(src => {
+      if (!src.length) return cb({});
+      const out = { video: src[0] }; if (process.platform === 'win32' && req.audioRequested) out.audio = 'loopback';
+      cb(out);
+    }).catch(() => cb({}));
+  });
   win = new BrowserWindow({
     width: 1280, height: 860, minWidth: 380, minHeight: 500, title: 'Termite', backgroundColor: '#e7e9ec',
     icon: path.join(WEB, 'icon.png'),
