@@ -37,6 +37,7 @@ export async function http(url, { method = 'POST', headers = {}, body, binary = 
   if (window.TermiteAndroid?.http) { const id = ++seq; return new Promise(res => { waiting[id] = res;
     if (binary && window.TermiteAndroid.httpBinary) window.TermiteAndroid.httpBinary(id, url, method, JSON.stringify(headers), body || '');
     else window.TermiteAndroid.http(id, url, method, JSON.stringify(headers), body || ''); }); }
+  if (headers['X-Termite-Body-B64']) { const h = { ...headers }; delete h['X-Termite-Body-B64']; headers = h; body = Uint8Array.from(atob(body), c => c.charCodeAt(0)); }
   const r = await fetch(url, { method, headers, body });
   if (binary && r.ok) { const u = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return { status: r.status, b64: btoa(s) }; }
   return { status: r.status, text: await r.text() };

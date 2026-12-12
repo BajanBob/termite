@@ -254,3 +254,15 @@ body.pe-on .pe-line{outline-color:rgba(64,128,255,.35)}
 .pe-mini [aria-pressed=true]{background:var(--amber);color:var(--on-amber)}
 .pe-bar [aria-pressed=true]{background:var(--amber);color:var(--on-amber)}
 body.pe-on .textLayer,body.pe-on .annotationEditorLayer{pointer-events:none}
+/* Meetings: the recording bar and the "meeting detected" card show in every part of Termite */
+.mt-pill{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;background:#1f2125;color:#fff;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:13.5px;overflow:hidden}
+.mt-pill button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:7px 12px;display:flex;align-items:center;gap:7px}
+.mt-pill b{font-variant-numeric:tabular-nums}
+.mt-pill .mt-pill-stop{background:#e02424;font-weight:600}
+.mt-pill .mt-dot{width:9px;height:9px;border-radius:50%;background:#ff4d4d;animation:mtb 1.2s ease-in-out infinite}
+.mt-pill.paused .mt-dot{animation:none;background:#aaa}
+@keyframes mtb{50%{opacity:.35}}
+.mt-toast{position:fixed;right:16px;bottom:16px;z-index:9998;max-width:340px;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#ccc);border-left:4px solid #e02424;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}
+.mt-toast div{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.mt-toast button{border:1px solid var(--line,#ccc);background:none;color:inherit;border-radius:7px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.mt-toast .mt-t-yes{background:var(--amber,#b5541c);border-color:var(--amber,#b5541c);color:var(--on-amber,#fff);font-weight:600}
