@@ -165,8 +165,8 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(full).toString());
   });
   Menu.setApplicationMenu(null);
-  // Microphone for VoiceOver recording; nothing else is granted.
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(perm === 'media' && (details.mediaTypes || []).every(t => t === 'audio') && wc.getURL().startsWith('app://')));
+  // Microphone (VoiceOver, meeting minutes) and camera (Mavis Scribe photos) for Termite's own pages; nothing else is granted.
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(perm === 'media' && (details.mediaTypes || []).every(t => t === 'audio' || t === 'video') && wc.getURL().startsWith('app://')));
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => perm === 'media' && String(origin).startsWith('app://'));
   win = new BrowserWindow({
     width: 1280, height: 860, minWidth: 380, minHeight: 500, title: 'Termite', backgroundColor: '#e7e9ec',

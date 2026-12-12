@@ -45,6 +45,7 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 Everything saves into real Word files: tracked changes, comments, footnotes, bookmarks, merge fields, watermarks, page colour and borders, column breaks, paragraph borders and shading, and document properties. Print works in the Windows and Linux apps.
 
 ### Kiosk
+- **Mavis Scribe** (new in 1.13): take or choose a picture and Mavis looks at it, then writes a descriptive essay, short story, film script (screenplay format), video or voice-over script, poem, social post, news report, listing or caption from it, in any language and tone. She also makes a **cinematic picture** to match: film-graded on your device for free (blockbuster, golden hour, noir, vintage, neon or movie poster, with the title on it), or a new AI image with Venice AI or Google Gemini. Send it all by **WhatsApp or email** as a PDF, Word document or picture, or save it.
 | Studio | What it does |
 |---|---|
 | **Harry the Accountant** | A spreadsheet with an agentic AI accountant. Give him Excel, CSV, PDF or Word files and an instruction. He plans the work, builds the workbook with real formulas, checks the results and fixes errors. There are 90+ functions, including PMT, NPV, IRR, RATE, FORECAST, XLOOKUP and SUMIFS. It opens and saves .xlsx and CSV, makes charts, forecasts (it tests several methods on your recent data and picks the most accurate) and flags unusual numbers. |
