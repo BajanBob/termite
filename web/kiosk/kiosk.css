@@ -274,3 +274,14 @@ a.kb{text-decoration:none}
 .mx-bar [hidden],.mx-tabs [hidden]{display:none!important}
 .mx-dot.free{background:#2e8bd6;box-shadow:0 0 0 3px rgba(46,139,214,.18)}
 .mx-tabs{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+/* Mavis Scribe */
+.ms-drop{border:2px dashed var(--line);border-radius:10px;padding:10px;text-align:center;margin:8px 0;font-size:13px}.ms-drop.on{border-color:var(--amber);background:var(--amber-soft)}
+.ms-pics{display:grid;gap:10px}.ms-pic img,.ms-canvas{display:block;width:100%;height:auto;border-radius:8px;background:#000}
+.ms-pic[hidden]{display:none}
+.ms-seen textarea{width:100%;margin-top:6px;font:13px var(--body);padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--desk);color:var(--ink)}
+.ms-titlein{width:100%;font:700 20px var(--display,inherit);border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:4px 2px 8px;margin-bottom:8px}
+.ms-text{min-height:160px;line-height:1.6;font-size:15px;outline:none;padding:4px 2px}.ms-text:empty::before{content:attr(data-ph);color:var(--muted)}
+.ms-text p{margin:0 0 10px}.ms-text .sc{margin-top:14px}
+.ms-chk{display:flex;gap:6px;align-items:center;font-size:13px;margin:0 0 10px}
+.ms-wa{background:#25d366;color:#fff;border-color:#25d366;font-weight:600}
+.ms-camdlg{border:0;border-radius:14px;padding:10px;background:#111;max-width:96vw}.ms-camdlg video{display:block;max-width:90vw;max-height:70vh;border-radius:8px;margin-bottom:8px}.ms-camdlg::backdrop{background:rgba(0,0,0,.6)}

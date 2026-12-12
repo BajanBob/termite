@@ -12,6 +12,7 @@ const ICON = {
   pitch: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/>',
   brochure: '<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/>',
   plan: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  mavis: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M3 4h6M3 8h3"/>',
   picture: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',
   jingle: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   video: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3z"/>',
@@ -27,6 +28,7 @@ const STUDIOS = [
   { id: 'pitch', name: 'Pitch Deck Agent', blurb: 'An investor-ready deck, saved as PowerPoint or PDF.', keys: /pitch|deck|slides?|investor|presentation|powerpoint/ },
   { id: 'brochure', name: 'Brochure Agent', blurb: 'Print-ready tri-fold brochure copy and layout.', keys: /brochure|flyer|leaflet|pamphlet|tri.?fold/ },
   { id: 'plan', name: 'Business Plan Writer', blurb: 'Full plan, section by section, plus projections.', keys: /business plan|plan for|grant|bank loan application|executive summary|start.?up plan/ },
+  { id: 'mavis', name: 'Mavis Scribe', blurb: 'Snap a picture: get an essay, story or film script and a cinematic picture to send.', keys: /mavis|scribe|essay|descriptive|story (from|about) (a |this |my )?(photo|picture|pic)|screenplay|film script|script (from|about) (a |this |my )?(photo|picture)|cinematic|write about (a |this |my )?(photo|picture)/ },
   { id: 'picture', name: 'Picture Editor', blurb: 'Crop, adjust, filters, text, drawing, AI captions.', keys: /photo|picture|image|crop|edit (a|my) (pic|photo)|filter|resize|jpe?g|png/ },
   { id: 'jingle', name: 'Jingle & Music Studio', blurb: 'Lyrics, chords and melody played by a built-in band.', keys: /jingle|song|music|lyrics|melody|tune|beat|advert(isement)? song|radio ad/ },
   { id: 'voice', name: 'VoiceOver', blurb: 'Scripts voiced by AI voices, your own recording or a hired actor.', keys: /voice.?over|narrat|voice actor|narrator|read (it|this) aloud|voice for|announcer/ },
@@ -90,6 +92,7 @@ async function mountStudio(id){
   if (id === 'harry') apis[id] = (await import('./harry.js')).mount(p, K);
   else if (['pitch', 'brochure', 'plan'].includes(id)) apis[id] = (await import('./agents.js'))[id](p, K) || null;
   else if (['picture', 'jingle', 'video'].includes(id)) apis[id] = (await import('./media.js'))[id](p, K) || null;
+  else if (id === 'mavis') apis[id] = (await import('./mavis.js')).mavis(p, K);
   else if (id === 'voice') apis[id] = (await import('./voice.js')).voice(p, K);
   else if (id === 'matrix') apis[id] = (await import('./matrix.js')).matrix(p, K);
   else if (id === 'phoneguard') apis[id] = (await import('./phoneguard.js')).phoneguard(p, K);

@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private WebView web;
     private ValueCallback<Uri[]> pending;
+    private Uri cameraUri;   // where the camera app saves a photo taken for a file picker (Mavis Scribe, Picture Editor…)
     private static final int MIC = 42;
     private android.webkit.PermissionRequest micRequest;
 
@@ -115,7 +116,20 @@ public class MainActivity extends Activity {
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/msword",
                         "text/plain", "text/csv", "text/comma-separated-values", "text/html", "text/markdown", "application/json", "application/octet-stream"});
                 if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                try { startActivityForResult(Intent.createChooser(i, "Choose a file"), PICK); }
+                // Pictures: offer the camera too (or go straight to it when the page asks to capture).
+                cameraUri = null; Intent cam = null;
+                boolean images = false; for (String m : media) if (m.startsWith("image")) images = true;
+                if (images && !other) {
+                    try { File dir = new File(getCacheDir(), "share"); dir.mkdirs(); File f = new File(dir, "camera-" + System.currentTimeMillis() + ".jpg");
+                        cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                        cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE); cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        cam.setClipData(ClipData.newRawUri("photo", cameraUri)); } catch (Exception e) { cam = null; cameraUri = null; }
+                }
+                if (cam != null && p.isCaptureEnabled()) { try { startActivityForResult(cam, PICK); return true; } catch (Exception e) { /* no camera app: fall back to the picker */ } }
+                Intent chooser = Intent.createChooser(i, images ? "Take or choose a picture" : "Choose a file");
+                if (cam != null) chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{ cam });
+                try { startActivityForResult(chooser, PICK); }
                 catch (Exception e) { pending = null; toast("No file picker found."); return false; }
                 return true;
             }
@@ -163,6 +177,10 @@ public class MainActivity extends Activity {
                 if (data.getClipData() != null) { int n = data.getClipData().getItemCount(); r = new Uri[n]; for (int k = 0; k < n; k++) r[k] = data.getClipData().getItemAt(k).getUri(); }
                 else if (data.getData() != null) r = new Uri[]{data.getData()};
             }
+            if (r == null && res == RESULT_OK && cameraUri != null) {   // a photo from the camera app
+                try { File f = new File(new File(getCacheDir(), "share"), cameraUri.getLastPathSegment()); if (f.length() > 0) r = new Uri[]{ cameraUri }; } catch (Exception e) {}
+            }
+            cameraUri = null;
             pending.onReceiveValue(r);
             pending = null;
         }
