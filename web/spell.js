@@ -53,6 +53,17 @@ function suggest(ty, w, alpha){
   return [...found.entries()].sort((a, b) => a[1] - b[1] || Math.abs(a[0].length - lower.length) - Math.abs(b[0].length - lower.length)).slice(0, 6)
     .map(([c]) => up ? c.toUpperCase() : cap ? c[0].toUpperCase() + c.slice(1) : c); }
 
+/* ---------- quiet auto-correction (meeting transcripts) ---------- */
+const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+/** Fixes clear misspellings only: lower-case words with exactly one close dictionary match. Names and capitalised words are left alone. */
+export async function autocorrect(text, k){ let E; try { E = await getEngine(k || lang()); } catch (e) { return { text, n: 0 }; } const P = personal(); let n = 0;
+  const out = String(text).replace(/[\p{L}\p{M}](?:[\p{L}\p{M}'’-]*[\p{L}\p{M}])?/gu, w => {
+    if (w.length < 4 || w !== w.toLowerCase() || /[-’']/.test(w) || P.has(w) || E.check(w)) return w;
+    const s = (E.suggest(w) || []).filter(c => !c.includes(' ') && lev(c.toLowerCase(), w) === 1); if (s.length !== 1 && !(s.length > 1 && s[0][0] === w[0] && s[1][0] !== w[0])) return w;
+    n++; return s[0]; });
+  return { text: out, n }; }
+
 /* ---------- finding issues ---------- */
 const SKIP = '.toc,.fnlist,.biblio,.tof,span.mf,span.cite,del.tc,pre,code,a,.eq,[contenteditable="false"]';
 const WORD = /[\p{L}\p{M}](?:[\p{L}\p{M}'’-]*[\p{L}\p{M}])?/gu;
