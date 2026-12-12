@@ -173,6 +173,7 @@ dialog label input[type=checkbox],dialog label input[type=radio]{display:inline-
   <input type="file" id="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.txt,.md,.html,.htm" class="hide">
   <div class="contents" id="pdfbar">
   <button class="tb" id="b-new" title="New blank document to type on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 11v6M9 14h6"/></svg><span class="lbl">New</span></button>
+  <button class="tb" id="b-minutes" title="Record a meeting and get the minutes, transcribed and corrected"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl">Minutes</span></button>
   <span class="fname" id="fname">welcome.pdf</span>
   <button class="tb" id="b-side" aria-pressed="true" title="Pages and bookmarks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span class="lbl">Pages</span></button>
 
@@ -615,6 +616,8 @@ function setMode(m){
 $('#m-pdf').onclick = () => setMode('pdf'); $('#m-write').onclick = () => setMode('write'); $('#m-kiosk').onclick = () => setMode('kiosk');
 let ptools = null; $('#b-tools').onclick = async () => { try { ptools ||= await import('./pdftools.js'); ptools.toggle(); } catch (e) { status('Tools couldn\'t load: ' + (e.message || e), 8000); } };
 const ptool = async id => { try { ptools ||= await import('./pdftools.js'); ptools.run(id); } catch (e) { status('Tools couldn\'t load: ' + (e.message || e), 8000); } };
+const minutes = async () => { try { (await import('./minutes.js')).open(); } catch (e) { status('Meeting minutes couldn\'t load: ' + (e.message || e), 8000); } };
+$('#b-minutes').onclick = minutes;
 $('#b-fill').onclick = () => ptool('fillform'); $('#b-scrub').onclick = () => ptool('scrub');
 $('#b-scrub-always').onclick = async () => { const P = await import('./privacy.js'); const on = !P.always(); P.setAlways(on); $('#b-scrub-always').setAttribute('aria-pressed', String(on)); status(on ? 'From now on, metadata is removed from every PDF, Word file and picture you save or share.' : 'Metadata is kept when saving.', 7000); };
 import('./privacy.js').then(P => $('#b-scrub-always').setAttribute('aria-pressed', String(P.always()))).catch(() => {});
@@ -631,7 +634,7 @@ async function save(blob, name){
   if (!downloads) { status('Saving isn\'t available in this view. Open Termite from its own page to save or share files.', 7000); return false; }
   try { await downloads.save({ filename: name, data: blob }); status('Saved "' + name + '".'); return true; } catch (e) { status(e && e.code === 'declined' ? 'Save cancelled.' : 'Couldn\'t save: ' + (e.message || e), 6000); return false; } }
 const termite = globalThis.termite = { status, share, save, ask, setMode, openPdfData: (u8, n) => openData(u8, n),
-  pdf: () => doc, viewer: () => viewer, pdfBytes: () => currentBytes(), pdfName: () => fileName, editPdf: () => editPdf(), shareJob: () => shareJob,
+  pdf: () => doc, viewer: () => viewer, pdfBytes: () => currentBytes(), pdfName: () => fileName, editPdf: () => editPdf(), minutes: () => minutes(), shareJob: () => shareJob,
   openBytes: (b64, n) => openFile(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], n, { type: /\.pdf$/i.test(n) ? 'application/pdf' : '' })) };
 
 /* ---------- hide & reveal (steganography, with optional encryption) ---------- */

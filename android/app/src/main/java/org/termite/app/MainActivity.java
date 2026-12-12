@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
     }
 
     private static final java.util.regex.Pattern AI_HOSTS = java.util.regex.Pattern.compile(
-            "^https://(api\\.anthropic\\.com|api\\.venice\\.ai|api\\.deepseek\\.com|openrouter\\.ai|api\\.groq\\.com|api\\.elevenlabs\\.io|generativelanguage\\.googleapis\\.com)/.*|^http://(localhost|127\\.0\\.0\\.1):11434/.*");
+            "^https://(api\\.anthropic\\.com|api\\.venice\\.ai|api\\.deepseek\\.com|openrouter\\.ai|api\\.groq\\.com|api\\.openai\\.com|api\\.deepgram\\.com|api\\.elevenlabs\\.io|generativelanguage\\.googleapis\\.com)/.*|^http://(localhost|127\\.0\\.0\\.1):11434/.*");
 
     class Bridge {
         /** Kiosk's AI requests (Venice, DeepSeek, Groq, Gemini, OpenRouter, Anthropic, Ollama). Answers via termiteNetDone(id, status, text). */
@@ -217,8 +217,9 @@ public class MainActivity extends Activity {
                     java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                     c.setRequestMethod(method); c.setConnectTimeout(20000); c.setReadTimeout(180000);
                     JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
+                    boolean b64 = h.has("x-termite-b64"); h.remove("x-termite-b64");   // binary uploads (meeting audio) come base64-encoded
                     java.util.Iterator<String> it = h.keys(); while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }
-                    if (!"GET".equals(method) && body != null && !body.isEmpty()) { c.setDoOutput(true); try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); } }
+                    if (!"GET".equals(method) && body != null && !body.isEmpty()) { c.setDoOutput(true); try (OutputStream o = c.getOutputStream()) { o.write(b64 ? Base64.decode(body, Base64.DEFAULT) : body.getBytes("UTF-8")); } }
                     status = c.getResponseCode();
                     InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
                     ByteArrayOutputStream out = new ByteArrayOutputStream(); if (in != null) { byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); in.close(); }
@@ -270,6 +271,15 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> { try { startActivity(send); } catch (Exception e) { toast("Couldn't open that app."); } });
                 return "ok";
             } catch (Exception e) { return "error:" + e.getMessage(); }
+        }
+
+        /** Plain text to one app (WhatsApp for meeting summaries), or the share menu if it isn't installed. */
+        @JavascriptInterface
+        public String shareText(String text, String pkg) {
+            final Intent send = new Intent(Intent.ACTION_SEND); send.setType("text/plain"); send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+            if (pkg != null && !pkg.isEmpty()) { send.setPackage(pkg); if (send.resolveActivity(getPackageManager()) == null) send.setPackage(null); }
+            runOnUiThread(() -> { try { startActivity(send.getPackage() == null ? Intent.createChooser(send, "Send with") : send); } catch (Exception e) { toast("No app can send that."); } });
+            return "ok";
         }
 
         /** Smart Send: the file to one WhatsApp chat (by phone number) with a message. Returns "ok", "missing" or "error:…". */

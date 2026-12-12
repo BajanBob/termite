@@ -27,9 +27,11 @@ app.on('second-instance', (e, argv) => {
   const f = fileFrom(argv); if (f) openInPage(f);
 });
 
-const AI_HOSTS = /^https:\/\/(api\.anthropic\.com|api\.venice\.ai|api\.deepseek\.com|openrouter\.ai|api\.groq\.com|api\.elevenlabs\.io|generativelanguage\.googleapis\.com)\/|^http:\/\/(localhost|127\.0\.0\.1):11434\//;
+const AI_HOSTS = /^https:\/\/(api\.anthropic\.com|api\.venice\.ai|api\.deepseek\.com|openrouter\.ai|api\.groq\.com|api\.openai\.com|api\.deepgram\.com|api\.elevenlabs\.io|generativelanguage\.googleapis\.com)\/|^http:\/\/(localhost|127\.0\.0\.1):11434\//;
 ipcMain.handle('termite-net', async (e, url, { method = 'POST', headers = {}, body, binary = false } = {}) => {
   if (!AI_HOSTS.test(url)) return { status: 403, text: JSON.stringify({ error: { message: 'Termite only talks to known AI services.' } }) };
+  // Binary uploads (meeting audio) come base64-encoded with an x-termite-b64 header.
+  if (headers['x-termite-b64']) { headers = { ...headers }; delete headers['x-termite-b64']; body = Buffer.from(String(body || ''), 'base64'); }
   try { const r = await net.fetch(url, { method, headers, body: method === 'GET' ? undefined : body });
     if (binary && r.ok) return { status: r.status, b64: Buffer.from(await r.arrayBuffer()).toString('base64') };
     return { status: r.status, text: await r.text() }; }

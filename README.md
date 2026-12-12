@@ -36,6 +36,14 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 
 - **Forms and privacy:** Fill in (Home tab or File menu) finds ____ lines, [placeholders], {{fields}}, <<fields>> and ☐ boxes and fills them, with autofill from your details. Remove personal information clears properties, names and dates on comments and changes, and camera and location details in pictures.
 
+### Meeting minutes (new in 1.14)
+- Press **Minutes** (top bar, or Word › Insert › Meeting minutes). Record the meeting, or import a recording or video (MP3, M4A, WAV, OGG, WEBM, MP4…).
+- The transcript appears as the meeting goes, in any of 99 languages, already **auto-corrected**: filler words and stutters removed, punctuation and capitals fixed, spelling fixed, and names and terms you list (attendees, products, places, jargon) spelled correctly. **Polish with AI** fixes mis-heard words.
+- **Speech engines:** Whisper on your device (private and free; the model downloads once, then works offline), or cloud engines for the best accuracy: Groq Whisper large-v3 (free key), OpenAI GPT-4o Transcribe, or Deepgram Nova-3, which also **finds the speakers automatically**.
+- Tap who's speaking to label the transcript, and mark decisions, action items and highlights as they happen. Click any time to hear that moment.
+- **Write the minutes:** summary, discussion by agenda item, decisions, action items (owner and due date) and next meeting, in the meeting's language or translated into another. Uses AI from Kiosk › AI settings when set up; otherwise drafts them on your device.
+- Open in Word, save as Word or PDF, **send to WhatsApp** (the document plus a formatted summary, or the summary text alone), share anywhere, and keep the recording. Every meeting is kept on your device, and an interrupted recording is recovered.
+
 ### Privacy: remove metadata
 - **Remove metadata** from the open PDF (author, title, software, dates, XMP, editing history, names and dates on comments, scripts, attached files; optionally comments) or Word document.
 - **Remove metadata from files:** clean any number of PDF, Word, Excel, PowerPoint, JPG and PNG files at once; clean copies end in "(clean)".
