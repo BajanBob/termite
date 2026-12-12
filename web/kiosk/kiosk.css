@@ -285,3 +285,8 @@ a.kb{text-decoration:none}
 .ms-chk{display:flex;gap:6px;align-items:center;font-size:13px;margin:0 0 10px}
 .ms-wa{background:#25d366;color:#fff;border-color:#25d366;font-weight:600}
 .ms-camdlg{border:0;border-radius:14px;padding:10px;background:#111;max-width:96vw}.ms-camdlg video{display:block;max-width:90vw;max-height:70vh;border-radius:8px;margin-bottom:8px}.ms-camdlg::backdrop{background:rgba(0,0,0,.6)}
+.ms{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.ms>*{min-width:0}
+.ms select,.ms input,.ms textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.ms .kf-row select{height:auto}.ms .kf-row .kf{flex:1 1 140px;min-width:0}
+.ms-need{border:1px solid var(--amber);background:var(--amber-soft);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;line-height:1.5}.ms-need[hidden]{display:none}.ms-need .kb{margin-top:6px}
+@media (max-width:900px){.ms{grid-template-columns:minmax(0,1fr)}}
