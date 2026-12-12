@@ -32,6 +32,7 @@ export function mavis(root, K){
   let photo = null, photoUrl = '', seen = '', written = { title: '', text: '' }, cine = null, tagline = '';   // photo: ImageBitmap/HTMLImageElement; cine: canvas
 
   root.innerHTML = `<div class="k-head"><div><h2>Mavis Scribe</h2><p>Snap or choose a picture. Mavis looks at it, writes a descriptive essay, a story or a film script from it in any language, and makes a cinematic picture to match. Send it all by WhatsApp or email.</p></div></div>
+  <div class="ms-need" id="ms-need" hidden><b>Mavis needs an AI to write.</b> The quickest free one is Google Gemini: it writes and can see pictures. Get a free key at <b>aistudio.google.com/apikey</b> (sign in with Google, press Create API key, copy it), then paste it in AI settings and switch Gemini on. Groq (console.groq.com/keys) and OpenRouter are free too.<br><button class="kb primary" id="ms-setup" type="button">Open AI settings</button></div>
   <div class="k-split ms">
     <div class="k-form">
       <div class="k-card"><h4>1 · Picture</h4>
@@ -64,6 +65,9 @@ export function mavis(root, K){
         <div class="kf-row"><button class="kb" id="ms-savepic" type="button">Save picture</button><button class="kb" id="ms-savepdf" type="button">Save PDF</button><button class="kb" id="ms-savedoc" type="button">Save Word</button><button class="kb" id="ms-word" type="button">Open in Word</button><button class="kb" id="ms-copy" type="button">Copy text</button></div>
       </div>
     </div></div>`;
+
+  const checkAI = async () => { try { $('#ms-need').hidden = (await K.ai.usable()).length > 0; } catch (e) {} };
+  checkAI(); $('#ms-setup').onclick = () => K.go('ai'); root.addEventListener('focusin', () => { if (!$('#ms-need').hidden) checkAI(); });
 
   /* ---------- picture in ---------- */
   const isPhone = !!window.TermiteAndroid || /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -116,10 +120,17 @@ export function mavis(root, K){
         if (seen.trim()) { seen = seen.trim(); $('#ms-seen').value = seen; $('#ms-seenbox').hidden = false; return seen; }
       } catch (e) { errs.push(A.nameOf(id) + ': ' + (e.message || e)); }
     }
-    // No AI that can see pictures: work from the owner's description and what the device can measure.
-    const own = $('#ms-ctx').value.trim();
-    if (!own) throw new Error('None of your AI services can look at pictures' + (errs.length ? ` (${errs[0]})` : '') + '. Write a sentence about the picture in "Anything Mavis should know?", or add a Google Gemini or Groq key (both free) in AI settings.');
-    seen = `${own}\n(Measured from the photo: ${measure()})`; $('#ms-seen').value = seen; $('#ms-seenbox').hidden = false; return seen; }
+    // No AI service that can see pictures: describe it on this device (free, private), plus the owner's words and what the device can measure.
+    const own = $('#ms-ctx').value.trim(); let cap = '';
+    try { cap = await caption(scaled(512, .9)); } catch (e) { errs.push('On this device: ' + (e.message || e)); }
+    if (!own && !cap) throw new Error('Mavis couldn\'t see the picture' + (errs.length ? ` (${errs.at(-1)})` : '') + '. Write a sentence about it in "Anything Mavis should know?", or add a free Google Gemini key in AI settings.');
+    seen = [cap && `The picture shows ${cap.replace(/\s+\.?$/, '')}.`, own, `(Measured from the photo: ${measure()})`].filter(Boolean).join('\n'); $('#ms-seen').value = seen; $('#ms-seenbox').hidden = false; return seen; }
+  let vw = null, vseq = 0; const vwait = {};
+  function caption(dataUrl){ return new Promise((res, rej) => {
+    if (!vw) { vw = new Worker(new URL('../vision-worker.js', import.meta.url), { type: 'module' });
+      vw.onmessage = ({ data: d }) => { if (d.type === 'progress') { if (d.all) K.status(`Mavis is learning to see, on this device (once): ${Math.round(d.got / d.all * 100)}% of ${Math.round(d.all / 1048576)} MB…`, 0); return; } const w = vwait[d.id]; if (!w) return; delete vwait[d.id]; d.type === 'error' ? w.rej(new Error(d.error)) : w.res(d.text); };
+      vw.onerror = e => { for (const k in vwait) { vwait[k].rej(new Error(e.message || 'The picture describer couldn\'t start')); delete vwait[k]; } vw = null; }; }
+    const id = ++vseq; vwait[id] = { res, rej }; K.status('Mavis is looking at the picture on this device…', 0); vw.postMessage({ id, image: dataUrl, local: window.__termiteModels || '' }); }); }
   function measure(){ const c = document.createElement('canvas'); c.width = 48; c.height = 48; const g = c.getContext('2d'); g.drawImage(photo, 0, 0, 48, 48); const d = g.getImageData(0, 0, 48, 48).data; let r = 0, gg = 0, b = 0, L = 0;
     for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; L += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]; } const n = d.length / 4; r /= n; gg /= n; b /= n; L /= n;
     const hue = b > r && b > gg ? 'cool blue tones' : gg > r && gg > b ? 'green tones' : r > b + 20 ? 'warm tones' : 'neutral tones';
@@ -132,6 +143,7 @@ export function mavis(root, K){
   textEl.oninput = () => { written.text = textEl.innerText; count(); }; titleEl.oninput = () => { written.title = titleEl.value; if (cine && st.titleOn) clearTimeout(titleEl._t), titleEl._t = setTimeout(makeCinematic, 600); };
   function showText(){ titleEl.value = written.title; textEl.innerHTML = fmtHtml(written.text, true); count(); }
   $('#ms-write').onclick = () => K.busy('Mavis is looking at the picture…', async () => {
+    if (!(await K.ai.usable()).length) { $('#ms-need').hidden = false; $('#ms-need').scrollIntoView({ behavior: 'smooth', block: 'start' }); throw new Error('Mavis needs an AI to write. Add a free Google Gemini key in AI settings (see the note at the top).'); }
     const desc = await see(); K.status('Mavis is writing…', 0);
     const [, brief] = KINDS[st.kind], words = LENGTHS[st.len][1], aud = $('#ms-aud').value.trim(), ctx = $('#ms-ctx').value.trim();
     const r = await K.ai.ask(`You are Mavis, a gifted writer. Using the picture described below, write ${brief}.
