@@ -44,6 +44,13 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 - **Write the minutes:** summary, discussion by agenda item, decisions, action items (owner and due date) and next meeting, in the meeting's language or translated into another. Uses AI from Kiosk › AI settings when set up; otherwise drafts them on your device.
 - Open in Word, save as Word or PDF, **send to WhatsApp** (the document plus a formatted summary, or the summary text alone), share anywhere, and keep the recording. Every meeting is kept on your device, and an interrupted recording is recovered.
 
+### Member letters (new in 1.16)
+- Press **Letters** (next to Share). Import a **letters pack** once: a .zip holding `index.json` and one PDF per group (for example per parish), one page per person in the same order as the index. It stays on your device.
+- Browse by group or search a name, tap a person, and type their WhatsApp number and/or email (kept on this device).
+- **WhatsApp**, **Email** or **Both**: in the Android app the person's own one-page letter goes straight into their WhatsApp chat, or into a new email with the address, subject and note filled in. Just press send. In a browser or inside Claude, the letter is saved and the chat or email opens for you to attach it.
+- Edit the note for one person, or save it as the note for everyone (their name is filled in). Each name shows when it was sent.
+- `index.json`: `{"parishes":[{"name":"St Andrew","file":"01.pdf","members":[{"first":"…","last":"…","addr":"…"}]}], "note":"Good day {first}, …", "subject":"…", "signoff":"…", "filePrefix":"…"}`
+
 ### Privacy: remove metadata
 - **Remove metadata** from the open PDF (author, title, software, dates, XMP, editing history, names and dates on comments, scripts, attached files; optionally comments) or Word document.
 - **Remove metadata from files:** clean any number of PDF, Word, Excel, PowerPoint, JPG and PNG files at once; clean copies end in "(clean)".

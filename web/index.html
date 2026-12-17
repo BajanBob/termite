@@ -766,6 +766,7 @@ import('./wordplus.js').then(() => import('./wordribbon.js')).catch(e => console
 if (location.hash === '#word') setMode('write'); else if (location.hash === '#kiosk') setMode('kiosk');
 import('./hints.js').catch(() => {});
 import('./share-social.js').then(() => import('./smartsend.js')).catch(e => console.error('Social sharing:', e));
+import('./letters.js').catch(e => console.error('Member letters:', e));
 </script>
 </body>
 </html>
