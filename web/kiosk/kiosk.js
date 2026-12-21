@@ -12,6 +12,8 @@ const ICON = {
   pitch: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/>',
   brochure: '<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/>',
   plan: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  scanner: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/><path d="M8 8v2M11 8v2M14 8v2M16 8v2M8 14v2M11 14v2M14 14v2M16 14v2"/>',
+  keys: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
   mavis: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M3 4h6M3 8h3"/>',
   picture: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',
   jingle: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
@@ -28,6 +30,8 @@ const STUDIOS = [
   { id: 'pitch', name: 'Pitch Deck Agent', blurb: 'An investor-ready deck, saved as PowerPoint or PDF.', keys: /pitch|deck|slides?|investor|presentation|powerpoint/ },
   { id: 'brochure', name: 'Brochure Agent', blurb: 'Print-ready tri-fold brochure copy and layout.', keys: /brochure|flyer|leaflet|pamphlet|tri.?fold/ },
   { id: 'plan', name: 'Business Plan Writer', blurb: 'Full plan, section by section, plus projections.', keys: /business plan|plan for|grant|bank loan application|executive summary|start.?up plan/ },
+  { id: 'scanner', name: 'Scanner', blurb: 'Scan QR codes and barcodes, check links are safe, and make your own codes.', keys: /scan|scanner|qr|barcode|bar code|data ?matrix|pdf417|aztec|ean|upc|isbn|wi-?fi code/ },
+  { id: 'keys', name: 'Key Maker', blurb: 'Strong passwords and passphrases, AES-256 keys, RSA key pairs, and locked messages.', keys: /password|passphrase|pass phrase|aes|rsa|encrypt|decrypt|key ?pair|secret key|private key|public key|ssh key|lock (a |my )?(text|message)|diceware/ },
   { id: 'mavis', name: 'Mavis Scribe', blurb: 'Snap a picture: get an essay, story or film script and a cinematic picture to send.', keys: /mavis|scribe|essay|descriptive|story (from|about) (a |this |my )?(photo|picture|pic)|screenplay|film script|script (from|about) (a |this |my )?(photo|picture)|cinematic|write about (a |this |my )?(photo|picture)/ },
   { id: 'picture', name: 'Picture Editor', blurb: 'Crop, adjust, filters, text, drawing, AI captions.', keys: /photo|picture|image|crop|edit (a|my) (pic|photo)|filter|resize|jpe?g|png/ },
   { id: 'jingle', name: 'Jingle & Music Studio', blurb: 'Lyrics, chords and melody played by a built-in band.', keys: /jingle|song|music|lyrics|melody|tune|beat|advert(isement)? song|radio ad/ },
@@ -92,6 +96,8 @@ async function mountStudio(id){
   if (id === 'harry') apis[id] = (await import('./harry.js')).mount(p, K);
   else if (['pitch', 'brochure', 'plan'].includes(id)) apis[id] = (await import('./agents.js'))[id](p, K) || null;
   else if (['picture', 'jingle', 'video'].includes(id)) apis[id] = (await import('./media.js'))[id](p, K) || null;
+  else if (id === 'scanner') apis[id] = (await import('./scanner.js')).scanner(p, K);
+  else if (id === 'keys') apis[id] = (await import('./keymaker.js')).keymaker(p, K);
   else if (id === 'mavis') apis[id] = (await import('./mavis.js')).mavis(p, K);
   else if (id === 'voice') apis[id] = (await import('./voice.js')).voice(p, K);
   else if (id === 'matrix') apis[id] = (await import('./matrix.js')).matrix(p, K);
@@ -100,6 +106,7 @@ async function mountStudio(id){
   return apis[id];
 }
 async function show(id, intent){
+  if (id !== 'scanner') apis.scanner?.stop?.();   // never leave the camera on behind another studio
   const real = id === 'finance' ? 'harry' : id;
   host.querySelectorAll('[data-go]').forEach(b => b.setAttribute('aria-current', String(b.dataset.go === id)));
   let api; try { api = await mountStudio(real); } catch (e) { T.status('Couldn\'t open that studio: ' + (e.message || e), 8000); return; }
