@@ -41,8 +41,10 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pending;
     private Uri cameraUri;   // where the camera app saves a photo taken for a file picker (Mavis Scribe, Picture Editor…)
-    private static final int MIC = 42;
-    private android.webkit.PermissionRequest micRequest;
+    private static final int MIC = 42, CAM = 43, CAM_PICK = 44;
+    private android.webkit.PermissionRequest micRequest, camRequest;
+    private Runnable afterCamAsk; private boolean camAsked;   // the file picker waiting for the camera permission answer
+    private boolean camOk() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
@@ -52,6 +54,13 @@ public class MainActivity extends Activity {
             else { micRequest.deny(); toast("Microphone not allowed, so recording is off."); }
             micRequest = null;
         }
+        if (code == CAM && camRequest != null) {
+            boolean ok = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (!ok) { camRequest.deny(); toast("Camera not allowed, so scanning is off. You can still scan a saved picture."); }
+            else { java.util.ArrayList<String> g = new java.util.ArrayList<>(); for (String r : camRequest.getResources()) g.add(r); camRequest.grant(g.toArray(new String[0])); }
+            camRequest = null;
+        }
+        if (code == CAM_PICK && afterCamAsk != null) { Runnable r = afterCamAsk; afterCamAsk = null; r.run(); }
     }
 
     @Override
@@ -87,9 +96,19 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final android.webkit.PermissionRequest req) {
                 runOnUiThread(() -> {
-                    boolean audioOnly = true;
-                    for (String r : req.getResources()) if (!android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audioOnly = false;
-                    if (!audioOnly || !"appassets.androidplatform.net".equals(req.getOrigin().getHost())) { req.deny(); return; }
+                    boolean audioOnly = true, video = false, okOnly = true;
+                    for (String r : req.getResources()) { if (!android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audioOnly = false;
+                        if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) video = true;
+                        else if (!android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) okOnly = false; }
+                    if (!"appassets.androidplatform.net".equals(req.getOrigin().getHost()) || !okOnly) { req.deny(); return; }
+                    if (video) {   // camera: QR and barcode scanner, photos (audio too if the page asked for both)
+                        java.util.ArrayList<String> need = new java.util.ArrayList<>();
+                        if (!camOk()) need.add(android.Manifest.permission.CAMERA);
+                        if (!audioOnly && Build.VERSION.SDK_INT >= 23) for (String r : req.getResources()) if (android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) need.add(android.Manifest.permission.RECORD_AUDIO);
+                        if (need.isEmpty()) req.grant(req.getResources()); else { camRequest = req; requestPermissions(need.toArray(new String[0]), CAM); }
+                        return;
+                    }
+                    if (!audioOnly) { req.deny(); return; }
                     if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         micRequest = req; requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC);
                     } else req.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE});
@@ -119,7 +138,11 @@ public class MainActivity extends Activity {
                 // Pictures: offer the camera too (or go straight to it when the page asks to capture).
                 cameraUri = null; Intent cam = null;
                 boolean images = false; for (String m : media) if (m.startsWith("image")) images = true;
-                if (images && !other) {
+                if (images && !other && !camOk() && !camAsked && afterCamAsk == null) { camAsked = true;   // ask for the camera once, then show the picker with it
+                    final WebView fv = v; final ValueCallback<Uri[]> fcb = cb; final FileChooserParams fp = p;
+                    pending = null; afterCamAsk = () -> onShowFileChooser(fv, fcb, fp); requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAM_PICK); return true;
+                }
+                if (images && !other && camOk()) {
                     try { File dir = new File(getCacheDir(), "share"); dir.mkdirs(); File f = new File(dir, "camera-" + System.currentTimeMillis() + ".jpg");
                         cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
                         cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE); cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
