@@ -1,7 +1,8 @@
-// Kiosk AI coalition: Claude, OpenAI, Venice AI and free LLMs behind one call, with fallback and a "council" mode.
+// Kiosk AI coalition: Brains Plus, Claude, OpenAI, Venice AI and free LLMs behind one call, with fallback and a "council" mode.
 const STORE = 'termite.ai.v1';
 
 export const PROVIDERS = {
+  brains:     { label: 'Brains Plus', kind: 'openai', base: 'http://localhost:3000', model: 'brains-plus', keyUrl: 'http://localhost:3000', note: 'Your own AI: free, private and offline. In Brains Plus, open Settings › API keys and make a key. On another computer or a phone, change the address to the one shown in Brains Plus under Settings › Phone (same Wi-Fi). "brains-plus-uncensored" also works if you installed it.', free: true, address: true },
   claude:     { label: 'Claude (Anthropic API)', kind: 'anthropic', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', keyUrl: 'https://console.anthropic.com/settings/keys', note: 'Paid API key.' },
   openai:     { label: 'OpenAI (GPT)', kind: 'openai', base: 'https://api.openai.com/v1', model: 'gpt-6.2-sol', keyUrl: 'https://platform.openai.com/api-keys', note: 'Paid API key, billed separately from a ChatGPT plan. "gpt-6.2-sol" balances quality and cost; "gpt-6.3-astra" is the strongest; "gpt-6-luna" is the cheapest.' },
   venice:     { label: 'Venice AI', kind: 'openai', base: 'https://api.venice.ai/api/v1', model: 'zai-org-glm-5-1', keyUrl: 'https://venice.ai/settings/api', note: 'API key with credits. Use "Load models" to pick any Venice text model.' },
@@ -12,10 +13,11 @@ export const PROVIDERS = {
   ollama:     { label: 'Ollama on this computer', kind: 'openai', base: 'http://localhost:11434/v1', model: 'llama3.2', keyUrl: 'https://ollama.com/download', note: 'Free and private: runs models on your own computer. No key.', nokey: true, free: true },
 };
 
-const defaults = () => ({ mode: 'fallback', order: ['here', 'claude', 'openai', 'venice', 'deepseek', 'openrouter', 'groq', 'gemini', 'ollama'],
-  p: Object.fromEntries(Object.keys(PROVIDERS).map(k => [k, { on: false, key: '', model: PROVIDERS[k].model }])) });
+const defaults = () => ({ mode: 'fallback', order: ['here', 'brains', 'claude', 'openai', 'venice', 'deepseek', 'openrouter', 'groq', 'gemini', 'ollama'],
+  p: Object.fromEntries(Object.keys(PROVIDERS).map(k => [k, { on: false, key: '', model: PROVIDERS[k].model, ...(PROVIDERS[k].address && { base: PROVIDERS[k].base }) }])) });
 let S = defaults();
 try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) { S = { ...defaults(), ...s, p: { ...defaults().p, ...s.p } }; for (const k in S.p) S.p[k] = { ...defaults().p[k], ...S.p[k] }; } } catch (e) {}
+if (!S.order.includes('brains')) S.order.splice(S.order.indexOf('here') + 1, 0, 'brains');   // your own AI goes first; it is only used once switched on
 for (const k of ['here', ...Object.keys(PROVIDERS)]) if (!S.order.includes(k)) S.order.push(k);   // providers added in later versions
 export const settings = () => S;
 export function saveSettings(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
@@ -55,6 +57,21 @@ export async function usable(){
 }
 export const nameOf = id => id === 'here' ? 'Claude (in Claude)' : PROVIDERS[id].label;
 
+/** Where a provider's API lives. Brains Plus has an address you can change: "192.168.1.20" becomes "http://192.168.1.20:3000/v1". */
+export function baseOf(id){
+  if (!PROVIDERS[id].address) return PROVIDERS[id].base.replace(/\/$/, '');
+  const m = String(S.p[id].base || PROVIDERS[id].base).trim().match(/^(?:https?:\/\/)?([^\/:\s]+)(?::(\d+))?/i);
+  return m ? `http://${m[1].toLowerCase()}:${m[2] || 3000}/v1` : PROVIDERS[id].base + '/v1';
+}
+async function call(id, path, opts){
+  const url = baseOf(id) + path;
+  if (id !== 'brains') return http(url, opts);
+  const lost = `Can't reach Brains Plus at ${baseOf(id).replace('/v1', '')}. Check that it is running and the address is right. From another device, "Allow phones on my Wi-Fi to connect" must be on.`;
+  let r; try { r = await http(url, opts); } catch (e) { throw new Error(lost); }
+  if (!r.status) throw new Error(lost);
+  return r;
+}
+
 /** Request body for /chat/completions. OpenAI's reasoning models refuse temperature and max_tokens, and their hidden reasoning counts towards the limit, so they get extra room. */
 export function chatBody(id, model, messages, maxTokens, system = ''){
   if (id === 'openai' && !/^(ft:)?gpt-[34]/.test(model)) {
@@ -63,6 +80,7 @@ export function chatBody(id, model, messages, maxTokens, system = ''){
     return body;
   }
   const body = { model, max_tokens: maxTokens, temperature: 0.5, messages: (system ? [{ role: 'system', content: system }] : []).concat(messages) };
+  if (id === 'brains') { body.max_tokens = maxTokens + 1000; body.reasoning_effort = 'none'; }   // Qwen's hidden thinking would eat the limit and is slow on a home PC
   if (id === 'venice') body.venice_parameters = { include_venice_system_prompt: false };
   return body;
 }
@@ -83,8 +101,8 @@ async function callOne(id, messages, system, maxTokens, signal, modelOverride){
   const headers = { 'content-type': 'application/json' }; if (c.key) headers.authorization = 'Bearer ' + c.key;
   if (id === 'openrouter') { headers['HTTP-Referer'] = 'https://github.com/BajanBob/Termite'; headers['X-Title'] = 'Termite Kiosk'; }
   const body = chatBody(id, model, messages, maxTokens, system);
-  const r = await http(P.base.replace(/\/$/, '') + '/chat/completions', { headers, body: JSON.stringify(body) });
-  const j = parse(r); const t = j.choices?.[0]?.message?.content; if (t == null || (id === 'openai' && !t)) throw new Error(j.choices?.[0]?.message?.refusal || 'Empty answer'); return String(t).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  const r = await call(id, '/chat/completions', { headers, body: JSON.stringify(body) });
+  const j = parse(r); const t = j.choices?.[0]?.message?.content; if (t == null || (!t && (id === 'openai' || id === 'brains'))) throw new Error(j.choices?.[0]?.message?.refusal || 'Empty answer'); return String(t).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 function parse(r){
   let j; try { j = JSON.parse(r.text); } catch (e) { throw new Error(`HTTP ${r.status}: ${String(r.text).slice(0, 160)}`); }
@@ -165,7 +183,7 @@ const NOT_CHAT = /image|audio|realtime|live|transcribe|tts|whisper|translate|ins
 export async function listModels(id){
   const P = PROVIDERS[id], c = S.p[id];
   const headers = P.kind === 'anthropic' ? { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } : (c.key ? { authorization: 'Bearer ' + c.key } : {});
-  const r = await http(P.base.replace(/\/$/, '') + '/models', { method: 'GET', headers });
+  const r = await call(id, '/models', { method: 'GET', headers });
   const j = parse(r), ids = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean).sort();
   return id === 'openai' ? ids.filter(m => /^(ft:)?(gpt-|chat|o\d)/.test(m) && !NOT_CHAT.test(m)) : ids;
 }

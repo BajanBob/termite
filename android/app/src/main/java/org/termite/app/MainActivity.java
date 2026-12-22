@@ -222,9 +222,12 @@ public class MainActivity extends Activity {
 
     private static final java.util.regex.Pattern AI_HOSTS = java.util.regex.Pattern.compile(
             "^https://(api\\.anthropic\\.com|api\\.venice\\.ai|api\\.deepseek\\.com|openrouter\\.ai|api\\.groq\\.com|api\\.openai\\.com|api\\.deepgram\\.com|api\\.elevenlabs\\.io|generativelanguage\\.googleapis\\.com)/.*|^http://(localhost|127\\.0\\.0\\.1):11434/.*");
+    // Brains Plus, the user's own AI, on a home-network address. Only its two AI endpoints.
+    private static final java.util.regex.Pattern BRAINS_PLUS = java.util.regex.Pattern.compile(
+            "^http://(localhost|127\\.0\\.0\\.1|10(\\.\\d{1,3}){3}|192\\.168(\\.\\d{1,3}){2}|172\\.(1[6-9]|2\\d|3[01])(\\.\\d{1,3}){2}|[a-z0-9-]+\\.local):\\d{2,5}/v1/(models|chat/completions)$");
 
     class Bridge {
-        /** Kiosk's AI requests (OpenAI, Venice, DeepSeek, Groq, Gemini, OpenRouter, Anthropic, Ollama). Answers via termiteNetDone(id, status, text). */
+        /** Kiosk's AI requests (Brains Plus, OpenAI, Venice, DeepSeek, Groq, Gemini, OpenRouter, Anthropic, Ollama). Answers via termiteNetDone(id, status, text). */
         @JavascriptInterface
         public void http(final int id, final String url, final String method, final String headersJson, final String body) { request(id, url, method, headersJson, body, false); }
 
@@ -236,9 +239,10 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 int status = 0; String text;
                 try {
-                    if (!AI_HOSTS.matcher(url).matches()) throw new Exception("Termite only talks to known AI services.");
+                    final boolean own = BRAINS_PLUS.matcher(url).matches();
+                    if (!own && !AI_HOSTS.matcher(url).matches()) throw new Exception("Termite only talks to known AI services.");
                     java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-                    c.setRequestMethod(method); c.setConnectTimeout(20000); c.setReadTimeout(180000);
+                    c.setRequestMethod(method); c.setConnectTimeout(20000); c.setReadTimeout(own ? 900000 : 180000);   // a home PC can take minutes
                     JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
                     boolean b64 = h.has("x-termite-b64"); h.remove("x-termite-b64");   // binary uploads (meeting audio) come base64-encoded
                     java.util.Iterator<String> it = h.keys(); while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }

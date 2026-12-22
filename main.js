@@ -28,8 +28,10 @@ app.on('second-instance', (e, argv) => {
 });
 
 const AI_HOSTS = /^https:\/\/(api\.anthropic\.com|api\.venice\.ai|api\.deepseek\.com|openrouter\.ai|api\.groq\.com|api\.openai\.com|api\.deepgram\.com|api\.elevenlabs\.io|generativelanguage\.googleapis\.com)\/|^http:\/\/(localhost|127\.0\.0\.1):11434\//;
+// Brains Plus, the user's own AI, on this computer or a home-network address. Only its two AI endpoints.
+const BRAINS_PLUS = /^http:\/\/(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|[a-z0-9-]+\.local):\d{2,5}\/v1\/(models|chat\/completions)$/;
 ipcMain.handle('termite-net', async (e, url, { method = 'POST', headers = {}, body, binary = false } = {}) => {
-  if (!AI_HOSTS.test(url)) return { status: 403, text: JSON.stringify({ error: { message: 'Termite only talks to known AI services.' } }) };
+  if (!AI_HOSTS.test(url) && !BRAINS_PLUS.test(url)) return { status: 403, text: JSON.stringify({ error: { message: 'Termite only talks to known AI services.' } }) };
   // Binary uploads (meeting audio) come base64-encoded with an x-termite-b64 header.
   if (headers['x-termite-b64']) { headers = { ...headers }; delete headers['x-termite-b64']; body = Buffer.from(String(body || ''), 'base64'); }
   try { const r = await net.fetch(url, { method, headers, body: method === 'GET' ? undefined : body });

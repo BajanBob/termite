@@ -84,6 +84,7 @@ Kiosk can use several AI services. In **Fastest** mode it uses the first one in 
 | Provider | Key |
 |---|---|
 | Claude | None needed inside Claude. Elsewhere, an Anthropic API key. |
+| Brains Plus, your own offline AI (new in 1.18) | Free key made in Brains Plus › Settings › API keys. Works on the same computer, or over home Wi-Fi from a phone or another computer. |
 | OpenAI (GPT-6 models, new in 1.18) | Paid API key from platform.openai.com. A ChatGPT plan doesn't include it. |
 | Venice AI | API key with credits. |
 | OpenRouter free models (`openrouter/free`) | Free key. |

@@ -1,4 +1,4 @@
-// Lets Kiosk's AI calls (and desktop file sharing) reach OpenAI, Venice, DeepSeek, Groq, Gemini, OpenRouter, Anthropic and Ollama from the desktop app.
+// Lets Kiosk's AI calls (and desktop file sharing) reach Brains Plus, OpenAI, Venice, DeepSeek, Groq, Gemini, OpenRouter, Anthropic and Ollama from the desktop app.
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 contextBridge.exposeInMainWorld('termiteNet', {
   fetch: (url, opts) => ipcRenderer.invoke('termite-net', url, opts),
