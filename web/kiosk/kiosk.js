@@ -151,9 +151,9 @@ async function route(q){
 function aiPane(p){
   const S = ai.settings(), inClaude = !!window.claude;
   const draw = () => {
-    p.innerHTML = `<div class="k-head"><div><h2>AI settings</h2><p>Kiosk uses a coalition of AI models: Claude, Venice AI, DeepSeek and free models. If one is busy or fails, the next takes over. Keys are kept only on this device.</p></div></div>
-    ${inClaude ? `<div class="k-note">You're using Termite inside Claude, so <b>Claude works here with no key</b>. Claude's pages can't contact other AI services, so Venice, DeepSeek and the free models work only in the Termite apps for Windows, Linux and Android.</div>` : ''}
-    <div class="k-card"><label class="k-check"><input type="checkbox" id="k-free" ${S.freeOnly ? 'checked' : ''}> <span><b>Free AI only</b>: never use paid services (Claude API, Venice, DeepSeek API). Kiosk and Matrix use the free models below. Without a key you also need: Gemini, Groq or OpenRouter (free keys), or Ollama on this computer.</span></label>
+    p.innerHTML = `<div class="k-head"><div><h2>AI settings</h2><p>Kiosk uses a coalition of AI models: Claude, OpenAI, Venice AI, DeepSeek and free models. If one is busy or fails, the next takes over. Keys are kept only on this device.</p></div></div>
+    ${inClaude ? `<div class="k-note">You're using Termite inside Claude, so <b>Claude works here with no key</b>. Claude's pages can't contact other AI services, so OpenAI, Venice, DeepSeek and the free models work only in the Termite apps for Windows, Linux and Android.</div>` : ''}
+    <div class="k-card"><label class="k-check"><input type="checkbox" id="k-free" ${S.freeOnly ? 'checked' : ''}> <span><b>Free AI only</b>: never use paid services (Claude API, OpenAI, Venice, DeepSeek API). Kiosk and Matrix use the free models below. Without a key you also need: Gemini, Groq or OpenRouter (free keys), or Ollama on this computer.</span></label>
       <p class="muted" style="margin:8px 0 0">If a paid service says it has no credit, Termite switches to the free models by itself for the next 30 minutes.</p></div>
     <div class="k-card"><h4>How the coalition works</h4><label class="k-check"><input type="radio" name="mode" value="fallback" ${S.mode === 'fallback' ? 'checked' : ''}> <span><b>Fastest</b>: use the first model in the list, fall back to the next if it fails.</span></label>
       <label class="k-check"><input type="radio" name="mode" value="council" ${S.mode === 'council' ? 'checked' : ''}> <span><b>Council</b>: ask up to three models at once, then merge the best of their answers. Slower, often better.</span></label></div>
@@ -181,7 +181,7 @@ function about(p){
   <div class="k-card"><h4>How the smart features work</h4><ul>
     <li><b>Agentic:</b> Harry and the writing agents plan, act, check their own results and fix errors before handing over.</li>
     <li><b>Matrix:</b> three assistants. Claude (Anthropic) and DeepSeek connect to their own services; DaVinci is Termite's own creative director and runs on any AI you connect. Ask one, or all three side by side and blend the best.</li>
-    <li><b>Coalition AI:</b> Claude, Venice AI, DeepSeek and free models (OpenRouter, Groq, Gemini, Ollama), with automatic fallback or a council that merges answers.</li>
+    <li><b>Coalition AI:</b> Claude, OpenAI, Venice AI, DeepSeek and free models (OpenRouter, Groq, Gemini, Ollama), with automatic fallback or a council that merges answers.</li>
     <li><b>Predictive:</b> Harry's forecasts test several methods on your own recent figures and pick the most accurate; anomaly checks flag unusual numbers.</li>
     <li><b>Learns your habits:</b> the home screen suggests studios from what you use and when, kept only on this device.</li>
     <li><b>Private by design:</b> your files are processed on your device. Text goes only to the AI services you switch on.</li></ul></div>

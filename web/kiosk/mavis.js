@@ -102,7 +102,7 @@ export function mavis(root, K){
 
   /* ---------- seeing the picture (vision AI) ---------- */
   const scaled = (max, q = .85) => { const k = Math.min(1, max / Math.max(photo.naturalWidth, photo.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(photo.naturalWidth * k); c.height = Math.round(photo.naturalHeight * k); c.getContext('2d').drawImage(photo, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
-  const VISION = { venice: 'mistral-31-24b', groq: 'meta-llama/llama-4-scout-17b-16e-instruct', gemini: 'gemini-2.5-flash' };
+  const VISION = { openai: 'gpt-6.2-sol', venice: 'mistral-31-24b', groq: 'meta-llama/llama-4-scout-17b-16e-instruct', gemini: 'gemini-2.5-flash' };
   async function see(){
     if (seen) return seen; if (!photo) throw new Error('Take or choose a picture first.');
     const ask = `Describe this picture in rich, accurate detail for a writer who cannot see it: the setting, people (appearance, clothing, expressions; don't guess identities), objects, colours, light, time of day, weather, mood, any visible text, and small telling details. Then list 5 sensory impressions it suggests. Only describe what is really there.${$('#ms-ctx').value.trim() ? `\nThe owner says: ${$('#ms-ctx').value.trim()}` : ''}`;
@@ -113,8 +113,9 @@ export function mavis(root, K){
         else if (id === 'claude') { const r = await A.http('https://api.anthropic.com/v1/messages', { headers: { 'content-type': 'application/json', 'x-api-key': S.p.claude.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
             body: JSON.stringify({ model: S.p.claude.model || 'claude-sonnet-5-5', max_tokens: 1200, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: ask }] }] }) });
           const j = JSON.parse(r.text); if (r.status >= 400) throw new Error(j.error?.message || r.status); seen = (j.content || []).filter(x => x.type === 'text').map(x => x.text).join(''); }
-        else if (VISION[id] || id === 'openrouter') { const base = A.PROVIDERS[id].base.replace(/\/$/, ''), model = id === 'gemini' ? (/gemini/.test(S.p.gemini.model) ? S.p.gemini.model : VISION.gemini) : id === 'openrouter' ? 'google/gemma-3-27b-it:free' : VISION[id];
-          const r = await A.http(base + '/chat/completions', { headers: { 'content-type': 'application/json', authorization: 'Bearer ' + S.p[id].key }, body: JSON.stringify({ model, max_tokens: 1200, messages: [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: data } }] }] }) });
+        else if (VISION[id] || id === 'openrouter') { const base = A.PROVIDERS[id].base.replace(/\/$/, ''), model = id === 'gemini' ? (/gemini/.test(S.p.gemini.model) ? S.p.gemini.model : VISION.gemini) : id === 'openrouter' ? 'google/gemma-3-27b-it:free' : id === 'openai' ? (S.p.openai.model || VISION.openai) : VISION[id];
+          const msgs = [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: data } }] }];
+          const r = await A.http(base + '/chat/completions', { headers: { 'content-type': 'application/json', authorization: 'Bearer ' + S.p[id].key }, body: JSON.stringify(id === 'openai' ? A.chatBody(id, model, msgs, 1200) : { model, max_tokens: 1200, messages: msgs }) });
           const j = JSON.parse(r.text); if (r.status >= 400 || j.error) throw new Error(j.error?.message || r.status); seen = j.choices?.[0]?.message?.content || ''; }
         else continue;
         if (seen.trim()) { seen = seen.trim(); $('#ms-seen').value = seen; $('#ms-seenbox').hidden = false; return seen; }

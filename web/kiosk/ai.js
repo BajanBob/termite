@@ -1,8 +1,9 @@
-// Kiosk AI coalition: Claude, Venice AI and free LLMs behind one call, with fallback and a "council" mode.
+// Kiosk AI coalition: Claude, OpenAI, Venice AI and free LLMs behind one call, with fallback and a "council" mode.
 const STORE = 'termite.ai.v1';
 
 export const PROVIDERS = {
   claude:     { label: 'Claude (Anthropic API)', kind: 'anthropic', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', keyUrl: 'https://console.anthropic.com/settings/keys', note: 'Paid API key.' },
+  openai:     { label: 'OpenAI (GPT)', kind: 'openai', base: 'https://api.openai.com/v1', model: 'gpt-6.2-sol', keyUrl: 'https://platform.openai.com/api-keys', note: 'Paid API key, billed separately from a ChatGPT plan. "gpt-6.2-sol" balances quality and cost; "gpt-6.3-astra" is the strongest; "gpt-6-luna" is the cheapest.' },
   venice:     { label: 'Venice AI', kind: 'openai', base: 'https://api.venice.ai/api/v1', model: 'zai-org-glm-5-1', keyUrl: 'https://venice.ai/settings/api', note: 'API key with credits. Use "Load models" to pick any Venice text model.' },
   deepseek:   { label: 'DeepSeek', kind: 'openai', base: 'https://api.deepseek.com', model: 'deepseek-flash', keyUrl: 'https://platform.deepseek.com/api_keys', note: 'Low-cost API key with credits. "deepseek-flash" is fast; "deepseek-v4-pro" thinks harder.' },
   openrouter: { label: 'OpenRouter free models', kind: 'openai', base: 'https://openrouter.ai/api/v1', model: 'openrouter/free', keyUrl: 'https://openrouter.ai/keys', note: 'Free key. "openrouter/free" picks a free model for you.', free: true },
@@ -11,7 +12,7 @@ export const PROVIDERS = {
   ollama:     { label: 'Ollama on this computer', kind: 'openai', base: 'http://localhost:11434/v1', model: 'llama3.2', keyUrl: 'https://ollama.com/download', note: 'Free and private: runs models on your own computer. No key.', nokey: true, free: true },
 };
 
-const defaults = () => ({ mode: 'fallback', order: ['here', 'claude', 'venice', 'deepseek', 'openrouter', 'groq', 'gemini', 'ollama'],
+const defaults = () => ({ mode: 'fallback', order: ['here', 'claude', 'openai', 'venice', 'deepseek', 'openrouter', 'groq', 'gemini', 'ollama'],
   p: Object.fromEntries(Object.keys(PROVIDERS).map(k => [k, { on: false, key: '', model: PROVIDERS[k].model }])) });
 let S = defaults();
 try { const s = JSON.parse(localStorage.getItem(STORE) || 'null'); if (s) { S = { ...defaults(), ...s, p: { ...defaults().p, ...s.p } }; for (const k in S.p) S.p[k] = { ...defaults().p[k], ...S.p[k] }; } } catch (e) {}
@@ -54,6 +55,18 @@ export async function usable(){
 }
 export const nameOf = id => id === 'here' ? 'Claude (in Claude)' : PROVIDERS[id].label;
 
+/** Request body for /chat/completions. OpenAI's reasoning models refuse temperature and max_tokens, and their hidden reasoning counts towards the limit, so they get extra room. */
+export function chatBody(id, model, messages, maxTokens, system = ''){
+  if (id === 'openai' && !/^(ft:)?gpt-[34]/.test(model)) {
+    const body = { model, max_completion_tokens: Math.max(25000, maxTokens), messages: (system ? [{ role: 'developer', content: system }] : []).concat(messages) };
+    if (/^gpt-[56]/.test(model)) body.reasoning_effort = 'low';
+    return body;
+  }
+  const body = { model, max_tokens: maxTokens, temperature: 0.5, messages: (system ? [{ role: 'system', content: system }] : []).concat(messages) };
+  if (id === 'venice') body.venice_parameters = { include_venice_system_prompt: false };
+  return body;
+}
+
 async function callOne(id, messages, system, maxTokens, signal, modelOverride){
   if (id === 'here') {
     const s = await claudeHere(); if (!s) throw new Error('Claude is not available here');
@@ -69,10 +82,9 @@ async function callOne(id, messages, system, maxTokens, signal, modelOverride){
   }
   const headers = { 'content-type': 'application/json' }; if (c.key) headers.authorization = 'Bearer ' + c.key;
   if (id === 'openrouter') { headers['HTTP-Referer'] = 'https://github.com/BajanBob/Termite'; headers['X-Title'] = 'Termite Kiosk'; }
-  const body = { model, max_tokens: maxTokens, temperature: 0.5, messages: (system ? [{ role: 'system', content: system }] : []).concat(messages) };
-  if (id === 'venice') body.venice_parameters = { include_venice_system_prompt: false };
+  const body = chatBody(id, model, messages, maxTokens, system);
   const r = await http(P.base.replace(/\/$/, '') + '/chat/completions', { headers, body: JSON.stringify(body) });
-  const j = parse(r); const t = j.choices?.[0]?.message?.content; if (t == null) throw new Error('Empty answer'); return String(t).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  const j = parse(r); const t = j.choices?.[0]?.message?.content; if (t == null || (id === 'openai' && !t)) throw new Error(j.choices?.[0]?.message?.refusal || 'Empty answer'); return String(t).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 function parse(r){
   let j; try { j = JSON.parse(r.text); } catch (e) { throw new Error(`HTTP ${r.status}: ${String(r.text).slice(0, 160)}`); }
@@ -148,10 +160,13 @@ export async function askJSON(prompt, opts = {}){
   }
 }
 
+// OpenAI lists every model it has; these can't answer a plain chat request.
+const NOT_CHAT = /image|audio|realtime|live|transcribe|tts|whisper|translate|instruct|search|codex|cyber|rosalind|healthcare|deep-research|-pro(-|$)/;
 export async function listModels(id){
   const P = PROVIDERS[id], c = S.p[id];
   const headers = P.kind === 'anthropic' ? { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } : (c.key ? { authorization: 'Bearer ' + c.key } : {});
   const r = await http(P.base.replace(/\/$/, '') + '/models', { method: 'GET', headers });
-  const j = parse(r); return (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean).sort();
+  const j = parse(r), ids = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean).sort();
+  return id === 'openai' ? ids.filter(m => /^(ft:)?(gpt-|chat|o\d)/.test(m) && !NOT_CHAT.test(m)) : ids;
 }
 export async function test(id){ return callOne(id, [{ role: 'user', content: 'Reply with the single word: ready' }], '', 20); }

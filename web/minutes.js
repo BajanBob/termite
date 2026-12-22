@@ -30,7 +30,7 @@ const SKEY = 'termite.minutes.v1';
 let S = { engine: 'local-base', lang: '', outLang: '', keys: { groq: '', openai: '', deepgram: '' }, fix: { fillers: true, repeats: true, punct: true, spelling: true, glossary: true }, transcript: true, glossary: '' };
 try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s) S = { ...S, ...s, keys: { ...S.keys, ...s.keys }, fix: { ...S.fix, ...s.fix } }; } catch (e) {}
 const keepS = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} };
-async function keyFor(id){ if (S.keys[id]) return S.keys[id]; if (id === 'groq') { try { const A = await ai(); return A.settings().p.groq?.key || ''; } catch (e) {} } return ''; }
+async function keyFor(id){ if (S.keys[id]) return S.keys[id]; if (id === 'groq' || id === 'openai') { try { const A = await ai(); return A.settings().p[id]?.key || ''; } catch (e) {} } return ''; }
 
 /* ---------- storage: every meeting is kept on this device (crash-safe while recording) ---------- */
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('termite-minutes', 1); r.onupgradeneeded = () => { r.result.createObjectStore('m'); r.result.createObjectStore('a'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -376,13 +376,13 @@ async function library(){ const all = (await dbAll()).sort((a, b) => b.created -
     if (o) { if (rec) { status('Stop the recording first.'); return; } d.close(); d.remove(); await load(o.dataset.open); }
     else if (r) { if (!confirm('Delete this meeting and its recording?')) return; await dbDel('m', r.dataset.rmm); await dbDel('a', r.dataset.rmm); r.closest('.mt-li').remove(); if (r.dataset.rmm === M.id) newMeeting(); }
     else if (e.target.closest('[data-close]')) { d.close(); d.remove(); } }; }
-async function openSettings(){ const g = await keyFor('groq'); const d = document.createElement('dialog'); d.className = 'mt-dlg';
+async function openSettings(){ const g = await keyFor('groq'), o = await keyFor('openai'); const d = document.createElement('dialog'); d.className = 'mt-dlg';
   d.innerHTML = `<form method="dialog"><h3>Meeting minutes settings</h3>
     <p class="muted">"On this device" engines are private and free: the speech model downloads once, then works offline. Cloud engines are the most accurate and send the audio to that service. Keys stay on this device.</p>
     <label class="kf"><span>Groq key (free: console.groq.com/keys)${g && !S.keys.groq ? ' — using the one from Kiosk AI settings' : ''}</span><input name="groq" value="${esc(S.keys.groq)}" autocomplete="off"></label>
-    <label class="kf"><span>OpenAI key (platform.openai.com/api-keys)</span><input name="openai" value="${esc(S.keys.openai)}" autocomplete="off"></label>
+    <label class="kf"><span>OpenAI key (platform.openai.com/api-keys)${o && !S.keys.openai ? ' — using the one from Kiosk AI settings' : ''}</span><input name="openai" value="${esc(S.keys.openai)}" autocomplete="off"></label>
     <label class="kf"><span>Deepgram key (console.deepgram.com; automatic speakers)</span><input name="deepgram" value="${esc(S.keys.deepgram)}" autocomplete="off"></label>
-    <p class="muted">Polishing and writing the minutes use the AI set up in Kiosk › AI settings (Claude, Venice, DeepSeek, or free Groq, Gemini and OpenRouter keys).</p>
+    <p class="muted">Polishing and writing the minutes use the AI set up in Kiosk › AI settings (Claude, OpenAI, Venice, DeepSeek, or free Groq, Gemini and OpenRouter keys).</p>
     <div class="acts"><button class="tb" value="cancel">Cancel</button><button class="tb primary" value="ok">Save</button></div></form>`;
   document.body.append(d); d.showModal(); d.querySelector('form').onsubmit = e => { if (e.submitter?.value === 'ok') { const f = new FormData(e.target); for (const k of ['groq', 'openai', 'deepgram']) S.keys[k] = String(f.get(k) || '').trim(); keepS(); status('Saved.'); } setTimeout(() => d.remove()); }; }
 

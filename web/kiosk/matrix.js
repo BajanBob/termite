@@ -98,7 +98,7 @@ export function matrix(root, K){
     <form class="mx-compose" id="mx-form">
       <textarea id="mx-in" rows="2" placeholder="Ask anything…" aria-label="Your message"></textarea>
       <div class="mx-bar"><label class="k-check"><input type="checkbox" id="mx-doc" ${st.withDoc ? 'checked' : ''}> <span>Include my open document</span></label>
-        <label class="k-check" title="Never use paid services (Claude API, Venice, DeepSeek API); free models answer every seat"><input type="checkbox" id="mx-free"> <span>Free AI only</span></label>
+        <label class="k-check" title="Never use paid services (Claude API, OpenAI, Venice, DeepSeek API); free models answer every seat"><input type="checkbox" id="mx-free"> <span>Free AI only</span></label>
         <label class="kf inline" id="mx-eng-l" hidden><span>DaVinci thinks with</span><select id="mx-eng"></select></label>
         <span class="spacer"></span><button type="button" class="kb" id="mx-clear">New chat</button><button type="button" class="kb" id="mx-stop" hidden>Stop</button><button class="kb primary" id="mx-send">Send</button></div>
     </form>`;
