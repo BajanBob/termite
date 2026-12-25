@@ -36,6 +36,15 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 
 - **Forms and privacy:** Fill in (Home tab or File menu) finds ____ lines, [placeholders], {{fields}}, <<fields>> and ☐ boxes and fills them, with autofill from your details. Remove personal information clears properties, names and dates on comments and changes, and camera and location details in pictures.
 
+### Spreadsheets (new in 1.18)
+- In **Word**, press **Spreadsheet** (or File › New spreadsheet), or just open an Excel (.xlsx/.xlsm), CSV/TSV or OpenDocument (.ods) file.
+- **Formulas:** 150+ functions (maths, statistics, logic, text, lookup including XLOOKUP, dates, finance such as PMT, NPV and IRR), references across sheets, AutoSum, Insert function, a formula bar, F4 for $ references, click cells to add them to a formula, and an AI **Formula helper** that writes a formula from a description.
+- **Formatting:** bold, italic, underline, strikethrough, font size, text and fill colours, alignment, wrap, merge and centre, borders, format painter, and number formats: number, **currency (every world currency)**, accounting, percent, dates and times shown the way your country writes them, scientific and text. Typing understands your locale (1.234,56 or 1,234.56; 31/12/2026 or 12/31/2026; £, €, $, ₦, ₹…).
+- **Working with data:** fill handle with series (numbers, dates, months and weekdays in your language), insert and delete rows and columns (formulas adjust), sort, filter, remove duplicates, text to columns, drop-down lists, conditional formatting (rules, data bars, colour scales), find and replace, freeze panes, notes, links, several sheets with tab colours.
+- **Charts:** column, bar, line, area, pie, doughnut and scatter, moved and resized on the sheet, and saved into the Excel file as pictures.
+- **Templates:** budget, invoice, loan calculator with amortisation schedule, timesheet and to-do tracker.
+- **Files:** save as Excel (.xlsx, with formulas, formats, merges, freeze panes, filters, lists and rules), CSV or PDF, print, share, send by WhatsApp or email, or put the selection into your Word document as a table. Your workbook is saved on the device as you go.
+
 ### Meeting minutes (new in 1.14)
 - Press **Minutes** (top bar, or Word › Insert › Meeting minutes). Record the meeting, or import a recording or video (MP3, M4A, WAV, OGG, WEBM, MP4…).
 - The transcript appears as the meeting goes, in any of 99 languages, already **auto-corrected**: filler words and stutters removed, punctuation and capitals fixed, spelling fixed, and names and terms you list (attendees, products, places, jargon) spelled correctly. **Polish with AI** fixes mis-heard words.
