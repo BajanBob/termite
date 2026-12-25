@@ -170,7 +170,7 @@ dialog label input[type=checkbox],dialog label input[type=radio]{display:inline-
     <button role="tab" id="m-kiosk" aria-selected="false">Kiosk</button>
   </div>
   <button class="tb primary" id="b-open" title="Open a PDF or Word file (Ctrl+O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbl">Open</span></button>
-  <input type="file" id="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.txt,.md,.html,.htm" class="hide">
+  <input type="file" id="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.txt,.md,.html,.htm,.xlsx,.xlsm,.xls,.csv,.tsv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hide">
   <div class="contents" id="pdfbar">
   <button class="tb" id="b-new" title="New blank document to type on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 11v6M9 14h6"/></svg><span class="lbl">New</span></button>
   <button class="tb" id="b-minutes" title="Record a meeting and get the minutes, transcribed and corrected"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl">Minutes</span></button>
@@ -450,13 +450,14 @@ eventBus.on('scalechanging', e => { const v = String(e.presetValue || e.scale); 
 /* ---------- open files ---------- */
 $('#b-open').onclick = () => $('#file').click();
 $('#file').onchange = async e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; };
-async function openFile(f){ if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { termite.writer ? termite.writer.openFile(f) : status('The Word editor is still loading. Try again in a moment.'); return; }
+async function openFile(f){ if (/\.(xlsx|xlsm|xls|csv|tsv|ods)$/i.test(f.name)) { setMode('write'); (await sheetsMod()).openFile(f); return; }
+  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { termite.writer ? termite.writer.openFile(f) : status('The Word editor is still loading. Try again in a moment.'); return; }
   setMode('pdf'); status('Opening ' + f.name + '…', 0); const buf = new Uint8Array(await f.arrayBuffer()); await openData(buf, f.name); if (doc) $('#status').classList.add('hide'); }
 let dragDepth = 0;
 addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; $('#drop').classList.remove('hide'); } });
 addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').classList.add('hide'); } });
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').classList.add('hide'); const f = [...e.dataTransfer.files].find(f => /pdf$/i.test(f.type) || /\.(pdf|docx|doc|txt|md|html?)$/i.test(f.name)); if (f) openFile(f); else status('Termite opens PDF and Word (.docx) files.'); });
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').classList.add('hide'); const f = [...e.dataTransfer.files].find(f => /pdf$/i.test(f.type) || /\.(pdf|docx|doc|txt|md|html?|xlsx|xlsm|xls|csv|tsv|ods)$/i.test(f.name)); if (f) openFile(f); else status('Termite opens PDF, Word (.docx) and Excel (.xlsx, .csv, .ods) files.'); });
 
 /* ---------- pages and zoom ---------- */
 const go = n => { if (doc) viewer.currentPageNumber = Math.min(Math.max(1, n), doc.numPages); };
@@ -603,6 +604,7 @@ $('#b-share').onclick = () => { if (!doc) return; const n = saveName(doc.annotat
 
 /* ---------- PDF and Word modes ---------- */
 let kioskLoaded = null;
+let sheetsP = null; const sheetsMod = () => sheetsP ||= import('./sheets.js');
 function setMode(m){
   const w = m === 'write', k = m === 'kiosk', pdf = !w && !k;
   $('#m-pdf').setAttribute('aria-selected', String(pdf)); $('#m-write').setAttribute('aria-selected', String(w)); $('#m-kiosk').setAttribute('aria-selected', String(k));
@@ -611,6 +613,7 @@ function setMode(m){
   $('#side').classList.toggle('hide', !pdf || $('#b-side').getAttribute('aria-pressed') !== 'true');
   $('#dlg-find').close?.();
   document.title = k ? 'Kiosk · Termite' : w ? 'Word · Termite' : fileName.replace(/\.pdf$/i, '') + ' · Termite';
+  if (w && localStorage.getItem('termite.sheetOn') === '1') sheetsMod().then(S => S.isOn() ? S.mode('write') : S.setOn(true)).catch(() => {}); else if (sheetsP) sheetsP.then(S => S.mode(m));
   if (k && !kioskLoaded) { status('Opening Kiosk…', 0); kioskLoaded = import('./kiosk/kiosk.js').then(() => $('#status').classList.add('hide')).catch(e => { kioskLoaded = null; status('Kiosk couldn\'t load: ' + (e.message || e), 8000); }); }
 }
 $('#m-pdf').onclick = () => setMode('pdf'); $('#m-write').onclick = () => setMode('write'); $('#m-kiosk').onclick = () => setMode('kiosk');
@@ -634,7 +637,7 @@ async function save(blob, name){
   if (!downloads) { status('Saving isn\'t available in this view. Open Termite from its own page to save or share files.', 7000); return false; }
   try { await downloads.save({ filename: name, data: blob }); status('Saved "' + name + '".'); return true; } catch (e) { status(e && e.code === 'declined' ? 'Save cancelled.' : 'Couldn\'t save: ' + (e.message || e), 6000); return false; } }
 const termite = globalThis.termite = { status, share, save, ask, setMode, openPdfData: (u8, n) => openData(u8, n),
-  pdf: () => doc, viewer: () => viewer, pdfBytes: () => currentBytes(), pdfName: () => fileName, editPdf: () => editPdf(), minutes: () => minutes(), shareJob: () => shareJob,
+  pdf: () => doc, viewer: () => viewer, pdfBytes: () => currentBytes(), pdfName: () => fileName, editPdf: () => editPdf(), sheets: on => sheetsMod().then(S => (on === undefined ? S.setOn(!S.isOn()) : S.setOn(on), S)), minutes: () => minutes(), shareJob: () => shareJob,
   openBytes: (b64, n) => openFile(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], n, { type: /\.pdf$/i.test(n) ? 'application/pdf' : '' })) };
 
 /* ---------- hide & reveal (steganography, with optional encryption) ---------- */
