@@ -36,6 +36,7 @@ const chk = (name, label, on) => `<label class="k-check"><input type="checkbox" 
 
 /* ---------- the drawer ---------- */
 const GROUPS = [
+  ['Convert and scan', [['scan', 'Scan paper to PDF', 'Use the camera; straighten and clean up each page'], ['toword', 'PDF to Word', 'Open the text as an editable document'], ['toexcel', 'PDF to Excel', 'Put tables into a spreadsheet'], ['toppt', 'PDF to PowerPoint', 'Each page becomes a slide']]],
   ['Organise', [['organise', 'Organise pages', 'Reorder, rotate, delete, insert or extract pages'], ['merge', 'Combine files', 'Join several PDFs into one'], ['split', 'Split', 'Break into parts by page ranges'], ['img2pdf', 'Images to PDF', 'Turn photos or scans into a PDF'], ['pdf2img', 'Export as images', 'Save pages as JPG or PNG']]],
   ['Edit', [['edittext', 'Edit text', 'Click any text on a page and change it in place'], ['retype', 'Cover and retype', 'White out text and type the correction'], ['image', 'Add image', 'Place a picture or logo on a page'], ['stamp', 'Stamp', 'Approved, Paid, Confidential, Draft…'], ['watermark', 'Watermark', 'Diagonal text on every page'], ['numbers', 'Page numbers, header and footer', 'Number pages, add titles or dates']]],
   ['Sign and protect', [['sign', 'Fill and sign', 'Draw, type or upload your signature'], ['redact', 'Redact', 'Permanently black out private details'], ['scrub', 'Remove metadata', 'Strip author, dates, hidden data and scripts'], ['scrubfiles', 'Remove metadata from files', 'Clean PDF, Word, Excel, PowerPoint and photos in one go'], ['protect', 'Password protect', 'Lock with a password (AES-256)'], ['unlock', 'Remove password', 'Save an unlocked copy'], ['compress', 'Reduce file size', 'Make the PDF smaller to send']]],
@@ -50,7 +51,8 @@ document.body.append(drawer);
 drawer.querySelector('[data-close]').onclick = () => drawer.hidden = true;
 drawer.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (!b) return; drawer.hidden = true; run(b.dataset.tool); });
 export const toggle = () => { drawer.hidden = !drawer.hidden; };
-async function run(id){ if (!T.pdf()) { status('Open a PDF first.'); return; } try { await TOOLS[id](); } catch (e) { if (e.message !== 'Cancelled.') status(e.message || String(e), 9000); } }
+const NOPDF = new Set(['scan', 'scrubfiles', 'profile']);
+async function run(id){ if (!T.pdf() && !NOPDF.has(id)) { status('Open a PDF first.'); return; } try { await TOOLS[id](); } catch (e) { if (e.message !== 'Cancelled.') status(e.message || String(e), 9000); } }
 
 /* ---------- rendering helpers ---------- */
 async function renderPage(pdf, n, scale){ const page = await pdf.getPage(n), vp = page.getViewport({ scale }); const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
@@ -534,5 +536,10 @@ async function scrubfiles(){ const P = await import('./privacy.js'); const files
     if (out.length === 1) await T.save(out[0][1], out[0][0]); else await saveZip(out.map(([n, b]) => [n, b]), 'Clean files.zip'); });
 }
 const edittext = async () => { drawer.hidden = true; await T.editPdf(); };
-const TOOLS = { edittext, fillform, makefill, profile, scrub, scrubfiles, organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
+const convert = () => import('./pdfconvert.js');
+const scan = async () => (await convert()).scan();
+const toword = async () => busy('Reading the PDF…', async () => (await convert()).toWord());
+const toexcel = async () => busy('Reading the PDF…', async () => (await convert()).toExcel());
+async function toppt(){ const r = await modal('PDF to PowerPoint', sel('how', 'Slides should be', [['look', 'Exactly as the pages look (pictures)'], ['text', 'Editable text boxes (text only)']], 'look'), [['cancel', 'Cancel'], ['ok', 'Convert']]); if (r) await busy('Converting…', async () => (await convert()).toSlides(r.how === 'text')); }
+const TOOLS = { scan, toword, toexcel, toppt, edittext, fillform, makefill, profile, scrub, scrubfiles, organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
 export { run };

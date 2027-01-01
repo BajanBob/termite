@@ -29,7 +29,8 @@ const quick = document.createElement('div'); quick.className = 'grp'; quick.setA
 const editBtn = Object.assign(document.createElement('button'), { className: 'tb wedit', textContent: 'Edit ▾', title: 'Edit: undo, cut, copy, paste, find, spelling' }); editBtn.dataset.dd = 'edit';
 const sheetBtn = Object.assign(document.createElement('button'), { className: 'tb wsheet', title: 'Spreadsheet: Excel-style workbooks with formulas, charts, sort and filter' }); sheetBtn.innerHTML = icon('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>') + '<span>Spreadsheet</span>';
 sheetBtn.onclick = () => T.sheets(true);
-top.append(sheetBtn, $('#w-name'), fileBtn, editBtn, quick, tabs);
+const designBtns = [['slides', 'Slides', 'Presentations: build, open PowerPoint files and present', '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/>'], ['flyer', 'Flyers', 'Posters, cards, menus and certificates from templates', '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/>'], ['photo', 'Photo', 'Photo editor with layers, background removal and filters', '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>']].map(([kind, label, tip, path]) => { const b = Object.assign(document.createElement('button'), { className: 'tb wsheet w' + kind, title: tip }); b.innerHTML = icon(path) + '<span>' + label + '</span>'; b.onclick = () => T.design(kind); return b; });
+top.append(sheetBtn, ...designBtns, $('#w-name'), fileBtn, editBtn, quick, tabs);
 quick.append($('#w-save'), $('#w-undo'), $('#w-redo'), $('#wp-print'));
 $('#w-save').textContent = 'Save'; $('#w-save').classList.remove('primary'); $('#w-save').insertAdjacentHTML('afterbegin', icon('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3M7 21v-7h10v7"/>'));
 

@@ -36,6 +36,15 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 
 - **Forms and privacy:** Fill in (Home tab or File menu) finds ____ lines, [placeholders], {{fields}}, <<fields>> and ☐ boxes and fills them, with autofill from your details. Remove personal information clears properties, names and dates on comments and changes, and camera and location details in pictures.
 
+### Slides, Flyers, Photo editor and more PDF tools (new in 1.19)
+
+- **Slides**: layouts and themes, speaker notes, present full screen; opens and saves PowerPoint (.pptx), also PDF and pictures. Animations and some special effects in imported files aren't carried over.
+- **Flyers**: posters, sale flyers, invitations, business cards, menus, certificates, newsletters and social posts.
+- **Photo editor**: layers, remove a plain background, magic wand, eraser, crop, filters, drawing and text.
+- **PDF (All tools)**: scan paper with the camera, PDF to Word, Excel or PowerPoint.
+
+Termite's tools are its own; it is not affiliated with Adobe or Microsoft.
+
 ### Spreadsheets (new in 1.18)
 - In **Word**, press **Spreadsheet** (or File › New spreadsheet), or just open an Excel (.xlsx/.xlsm), CSV/TSV or OpenDocument (.ods) file.
 - **Formulas:** 150+ functions (maths, statistics, logic, text, lookup including XLOOKUP, dates, finance such as PMT, NPV and IRR), references across sheets, AutoSum, Insert function, a formula bar, F4 for $ references, click cells to add them to a formula, and an AI **Formula helper** that writes a formula from a description.
