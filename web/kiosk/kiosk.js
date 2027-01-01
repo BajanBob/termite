@@ -5,6 +5,10 @@ const T = window.termite;
 const host = document.getElementById('kstage');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ICON = {
+  slides: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/>',
+  flyer: '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/>',
+  photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',
+  paper: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   home: '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   matrix: '<circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="2.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/><path d="M6.5 6.5l3.6 3.6M17.5 6.5l-3.6 3.6M6.5 17.5l3.6-3.6M17.5 17.5l-3.6-3.6"/>',
   harry: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
@@ -24,6 +28,10 @@ const ICON = {
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/>',
 };
 const STUDIOS = [
+  { id: 'slides', name: 'Slides', blurb: 'Make presentations, open PowerPoint files and present.', keys: /slide show|my slides|open.*pptx|presenter|\bslides\b/, open: () => T.design('slides') },
+  { id: 'flyer', name: 'Flyer Designer', blurb: 'Posters, invitations, cards, menus and certificates from templates.', keys: /poster|flyer|invitation|business card|certificate|menu|newsletter|social post/, open: () => T.design('flyer') },
+  { id: 'photo', name: 'Photo Studio', blurb: 'Layers, background removal, crop, filters, drawing and text.', keys: /background|photoshop|cut ?out|layers|retouch/, open: () => T.design('photo') },
+  { id: 'paper', name: 'Paper Scanner', blurb: 'Photograph paper and get a straight, clean PDF.', keys: /scan (a |my |this )?(paper|document|page|receipt|letter)|paper to pdf/, open: () => T.tool('scan') },
   { id: 'matrix', name: 'Matrix', blurb: 'Claude, DeepSeek and DaVinci: chat with one, or ask all three side by side.', keys: /\bmatrix\b|\bclaude\b|deep ?seek|da ?vinci|chat with|ask (an? )?ai|\bassistant\b|brainstorm|explain|summari[sz]e|compare (the )?answers/ },
   { id: 'harry', name: 'Harry the Accountant', blurb: 'Spreadsheets with an AI accountant. Give him files and a job.', keys: /harry|spreadsheet|excel|xlsx|sheet|account|bookkeep|reconcil|p&l|profit and loss|balance sheet|ledger|invoice|expense|budget|cash ?flow|vat|tax/ },
   { id: 'finance', name: 'Financial Analysis', blurb: 'NPV, IRR, loans, break-even, ratios, forecasts.', keys: /npv|irr|loan|mortgage|break.?even|ratio|forecast|depreciat|investment|roi|payback|interest/ },
@@ -106,6 +114,8 @@ async function mountStudio(id){
   return apis[id];
 }
 async function show(id, intent){
+  const tool = STUDIOS.find(s => s.id === id && s.open);
+  if (tool) { used(id); refreshHome(); tool.open(); return; }
   if (id !== 'scanner') apis.scanner?.stop?.();   // never leave the camera on behind another studio
   const real = id === 'finance' ? 'harry' : id;
   host.querySelectorAll('[data-go]').forEach(b => b.setAttribute('aria-current', String(b.dataset.go === id)));
