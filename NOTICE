@@ -8,3 +8,9 @@ Typo.js (BSD-3-Clause); English dictionaries from wooorm/dictionaries, dictionar
 transformers.js / @huggingface/transformers (Apache-2.0) and ONNX Runtime Web (MIT) for on-device speech-to-text; Whisper models by OpenAI (MIT), downloaded on first use.
 zxing-wasm (MIT) and ZXing-C++ (Apache-2.0) for reading and making barcodes.
 EFF Large Wordlist for passphrases (CC BY 3.0 US, Electronic Frontier Foundation); BIP-39 word lists in 10 languages (MIT, via @scure/bip39).
+
+English thesaurus (web/lib/thesaurus.json): derived from WordNet 3.0.
+WordNet Release 3.0. Copyright 2006 by Princeton University. All rights reserved.
+Provided "as is" by Princeton University, which makes no representations or warranties. Permission to use,
+copy, modify and distribute the software and database for any purpose without fee is granted, provided this
+notice appears on all copies. The name of Princeton University may not be used in advertising.

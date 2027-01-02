@@ -2,6 +2,7 @@ package org.termite.app;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -9,6 +10,13 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
+import android.print.PrintManager;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
@@ -224,6 +232,29 @@ public class MainActivity extends Activity {
             "^https://(api\\.anthropic\\.com|api\\.venice\\.ai|api\\.deepseek\\.com|openrouter\\.ai|api\\.groq\\.com|api\\.openai\\.com|api\\.deepgram\\.com|api\\.elevenlabs\\.io|generativelanguage\\.googleapis\\.com)/.*|^http://(localhost|127\\.0\\.0\\.1):11434/.*");
 
     class Bridge {
+        /** Hand a PDF to Android's print service. */
+        @JavascriptInterface
+        public void printPdf(final String b64, final String name) {
+            runOnUiThread(() -> {
+                final byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                final String job = name == null || name.isEmpty() ? "Termite" : name;
+                PrintManager pm = (PrintManager) MainActivity.this.getSystemService(Context.PRINT_SERVICE);
+                if (pm == null) { Toast.makeText(MainActivity.this, "Printing isn't available on this device.", Toast.LENGTH_LONG).show(); return; }
+                pm.print(job, new PrintDocumentAdapter() {
+                    @Override public void onLayout(PrintAttributes o, PrintAttributes n, CancellationSignal cancel, LayoutResultCallback cb, Bundle extras) {
+                        if (cancel.isCanceled()) { cb.onLayoutCancelled(); return; }
+                        cb.onLayoutFinished(new PrintDocumentInfo.Builder(job + ".pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), true);
+                    }
+                    @Override public void onWrite(PageRange[] pages, ParcelFileDescriptor dest, CancellationSignal cancel, WriteResultCallback cb) {
+                        try (OutputStream out = new FileOutputStream(dest.getFileDescriptor())) {
+                            out.write(data);
+                            cb.onWriteFinished(new PageRange[]{ PageRange.ALL_PAGES });
+                        } catch (Exception e) { cb.onWriteFailed(e.getMessage()); }
+                    }
+                }, null);
+            });
+        }
+
         /** Kiosk's AI requests (Venice, DeepSeek, Groq, Gemini, OpenRouter, Anthropic, Ollama). Answers via termiteNetDone(id, status, text). */
         @JavascriptInterface
         public void http(final int id, final String url, final String method, final String headersJson, final String body) { request(id, url, method, headersJson, body, false); }
