@@ -36,6 +36,16 @@ Word mode has a Word-style ribbon with a **File** menu and eight tabs.
 
 - **Forms and privacy:** Fill in (Home tab or File menu) finds ____ lines, [placeholders], {{fields}}, <<fields>> and ☐ boxes and fills them, with autofill from your details. Remove personal information clears properties, names and dates on comments and changes, and camera and location details in pictures.
 
+### Forms, checks and working together (new in 1.20)
+
+* **Create fillable forms:** All tools › Create fillable form (or Word › Review › Fillable form). Start blank, from a template, or on the open PDF, and place text boxes, tick boxes, choice buttons, lists, dates and signature lines.
+* **PDF/A:** check a PDF and convert it to PDF/A-2b. Termite checks the main rules, not every rule of the standard; confirm with a validator such as veraPDF where it matters. Some files can only be converted by saving pages as pictures.
+* **Accessibility checks** for PDF and Word, with one-press fixes. Termite cannot add tags to a finished PDF.
+* **Co-authoring:** Word › Co-author. Edits are encrypted on your device (AES-256-GCM) and passed through a free public relay (broker.emqx.io), which has no uptime guarantee. You can enter your own MQTT-over-WebSocket relay. Not available inside Claude. Headers, footers and page settings are not shared.
+* **Email and links:** email a PDF or Word document; addresses typed in Word become links; PDF tool to link addresses already on the page.
+* Tracked formatting changes, editable Word shapes and charts, printing on Android, and an offline English thesaurus.
+* **Windows signing:** if you own a code-signing certificate, add `WINDOWS_CERT_BASE64` and `WINDOWS_CERT_PASSWORD` as repository secrets and builds are signed.
+
 ### Slides, Flyers, Photo editor and more PDF tools (new in 1.19)
 
 - **Slides**: layouts and themes, speaker notes, present full screen; opens and saves PowerPoint (.pptx), also PDF and pictures. Animations and some special effects in imported files aren't carried over.

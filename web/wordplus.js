@@ -256,7 +256,7 @@ async function stats(){ const t = ed.innerText || '', w = (t.match(/\S+/g) || []
 /* ---------- print ---------- */
 $('#wp-print').onclick = () => {
   if (window.claude) { status('Claude pages can\'t print. Use Make PDF and print that from your device, or use the Termite app.', 8000); return; }
-  if (window.TermiteAndroid) { status('To print on Android, use Make PDF, then Share it to your printer app.', 8000); return; }
+  if (window.TermiteAndroid) { if (!TermiteAndroid.printPdf) { status('To print on Android, use Make PDF, then Share it to your printer app.', 8000); return; } status('Preparing to print…', 0); T.writer.pdfBlob().then(b => new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result.split(',')[1]); f.readAsDataURL(b); })).then(b64 => { TermiteAndroid.printPdf(b64, 'Document'); document.getElementById('status')?.classList.add('hide'); }).catch(e => status('Couldn\'t print: ' + e.message, 8000)); return; }
   let area = $('#print-area'); if (!area) { area = document.createElement('div'); area.id = 'print-area'; document.body.append(area); }
   let [w, h] = pageIn();
   let st = $('#wp-print-style'); if (!st) { st = document.createElement('style'); st.id = 'wp-print-style'; document.head.append(st); }

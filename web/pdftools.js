@@ -40,7 +40,9 @@ const GROUPS = [
   ['Organise', [['organise', 'Organise pages', 'Reorder, rotate, delete, insert or extract pages'], ['merge', 'Combine files', 'Join several PDFs into one'], ['split', 'Split', 'Break into parts by page ranges'], ['img2pdf', 'Images to PDF', 'Turn photos or scans into a PDF'], ['pdf2img', 'Export as images', 'Save pages as JPG or PNG']]],
   ['Edit', [['edittext', 'Edit text', 'Click any text on a page and change it in place'], ['retype', 'Cover and retype', 'White out text and type the correction'], ['image', 'Add image', 'Place a picture or logo on a page'], ['stamp', 'Stamp', 'Approved, Paid, Confidential, Draft…'], ['watermark', 'Watermark', 'Diagonal text on every page'], ['numbers', 'Page numbers, header and footer', 'Number pages, add titles or dates']]],
   ['Sign and protect', [['sign', 'Fill and sign', 'Draw, type or upload your signature'], ['redact', 'Redact', 'Permanently black out private details'], ['scrub', 'Remove metadata', 'Strip author, dates, hidden data and scripts'], ['scrubfiles', 'Remove metadata from files', 'Clean PDF, Word, Excel, PowerPoint and photos in one go'], ['protect', 'Password protect', 'Lock with a password (AES-256)'], ['unlock', 'Remove password', 'Save an unlocked copy'], ['compress', 'Reduce file size', 'Make the PDF smaller to send']]],
-  ['Forms', [['fillform', 'Fill in form', 'Every field in one list, with autofill from your details'], ['makefill', 'Make fillable (prepare form)', 'Turn blank lines and boxes into fields you can type in'], ['profile', 'My details', 'Your name, address and so on, kept on this device for autofill'], ['flatten', 'Flatten forms', 'Lock filled-in form fields into the page']]],
+  ['Check and archive', [['a11y', 'Accessibility check', 'Find and fix problems for screen readers'], ['pdfa', 'PDF/A', 'Check or convert to the archive standard']]],
+  ['Send and link', [['emailpdf', 'Email this PDF', 'Open your email with the file attached'], ['autolink', 'Add web and email links', 'Make typed addresses clickable']]],
+  ['Forms', [['createform', 'Create fillable form', 'Start blank, from a template or on this PDF'], ['fillform', 'Fill in form', 'Every field in one list, with autofill from your details'], ['makefill', 'Make fillable (prepare form)', 'Turn blank lines and boxes into fields you can type in'], ['profile', 'My details', 'Your name, address and so on, kept on this device for autofill'], ['flatten', 'Flatten forms', 'Lock filled-in form fields into the page']]],
   ['Comment and mark up', [['note', 'Sticky note', 'Pin a comment to a spot on the page'], ['textmark', 'Underline or strike out', 'Mark the text you selected'], ['shapes', 'Shapes and lines', 'Rectangle, oval, line or arrow'], ['link', 'Add link', 'Make an area open a web page or go to a page']]],
   ['Document', [['bookmarks', 'Bookmarks', 'Add or edit the bookmarks list'], ['crop', 'Crop pages', 'Trim the margins off pages'], ['props', 'Edit properties', 'Title, author, subject and keywords'], ['bates', 'Bates numbering', 'Stamp a running reference number on every page'], ['extract', 'Extract text', 'Save all the text as a .txt file']]],
   ['Scan and review', [['ocr', 'Scan to text (OCR)', 'Make scanned pages searchable and copyable'], ['compare', 'Compare two PDFs', 'See what changed between versions'], ['print', 'Print', 'Print the document']]],
@@ -51,7 +53,7 @@ document.body.append(drawer);
 drawer.querySelector('[data-close]').onclick = () => drawer.hidden = true;
 drawer.addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (!b) return; drawer.hidden = true; run(b.dataset.tool); });
 export const toggle = () => { drawer.hidden = !drawer.hidden; };
-const NOPDF = new Set(['scan', 'scrubfiles', 'profile']);
+const NOPDF = new Set(['scan', 'scrubfiles', 'profile', 'createform']);
 async function run(id){ if (!T.pdf() && !NOPDF.has(id)) { status('Open a PDF first.'); return; } try { await TOOLS[id](); } catch (e) { if (e.message !== 'Cancelled.') status(e.message || String(e), 9000); } }
 
 /* ---------- rendering helpers ---------- */
@@ -355,7 +357,7 @@ async function compare(){
 /* ---------- print ---------- */
 async function print(){
   if (window.claude) { status('Claude pages can\'t print. Save a copy and print it from your device, or use the Termite app.', 8000); return; }
-  if (window.TermiteAndroid) { status('To print on Android, use Share and pick your printer app, or save the PDF and open it in Files › Print.', 9000); return; }
+  if (window.TermiteAndroid?.printPdf) { const u = await bytes(); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); TermiteAndroid.printPdf(btoa(s), base()); return; }
   await busy('Preparing to print…', async () => { const pdf = T.pdf(); let area = $('#print-area'); if (!area) { area = document.createElement('div'); area.id = 'print-area'; document.body.append(area); } area.innerHTML = '';
     for (let p = 1; p <= pdf.numPages; p++) { status(`Preparing page ${p} of ${pdf.numPages}…`, 0); const { canvas } = await renderPage(pdf, p, 2); const im = new Image(); im.src = canvas.toDataURL('image/jpeg', .92); area.append(im); }
     $('#status').classList.add('hide'); await new Promise(r => setTimeout(r, 300)); window.print(); setTimeout(() => area.innerHTML = '', 1000); });
@@ -541,5 +543,27 @@ const scan = async () => (await convert()).scan();
 const toword = async () => busy('Reading the PDF…', async () => (await convert()).toWord());
 const toexcel = async () => busy('Reading the PDF…', async () => (await convert()).toExcel());
 async function toppt(){ const r = await modal('PDF to PowerPoint', sel('how', 'Slides should be', [['look', 'Exactly as the pages look (pictures)'], ['text', 'Editable text boxes (text only)']], 'look'), [['cancel', 'Cancel'], ['ok', 'Convert']]); if (r) await busy('Converting…', async () => (await convert()).toSlides(r.how === 'text')); }
-const TOOLS = { scan, toword, toexcel, toppt, edittext, fillform, makefill, profile, scrub, scrubfiles, organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
+const createform = async () => (await import('./formbuilder.js')).open();
+const a11y = async () => busy('Checking…', async () => (await import('./a11y.js')).checkPdf());
+async function pdfa(){
+  const A = await import('./pdfa.js'), A11 = await import('./a11y.js'); status('Checking…', 0); const u = await bytes(), r = await A.check(u); $('#status').classList.add('hide');
+  const how = await A11.report('PDF/A-2b', r.ok ? 'This file passes Termite\'s checks for PDF/A. Termite checks the main rules, not every rule of the standard.' : 'What stands in the way of PDF/A. Termite checks the main rules, not every rule of the standard.', r.issues.map(q => ({ text: q.text, help: q.fix, level: 'warn' })), r.ok || r.issues[0]?.text.startsWith('The file is password') ? [] : [['pictures', 'Convert as pictures'], ['keep', 'Convert']]);
+  if (!how) return;
+  await busy('Converting to PDF/A…', async () => { const out = await A.convert(u, { pictures: how === 'pictures', title: base(), onProgress: m => status(m, 0) }); await T.openPdfData(out.bytes, base() + ' (PDF-A).pdf'); status(out.pictures ? 'Converted. The pages are pictures, so text can\'t be selected. Save a copy now; editing it again may undo PDF/A.' : 'Converted and the text is kept. Save a copy now; editing it again may undo PDF/A.', 10000); });
+}
+async function emailpdf(){ const r = await modal('Email this PDF', fld('to', 'To (email address)', '', 'email') + fld('subject', 'Subject', base()) + fld('body', 'Message', 'Please see the attached document.'), [['cancel', 'Cancel'], ['ok', 'Send']]); if (!r) return; const S = await import('./sendto.js'); await S.email(new Blob([await bytes()], { type: 'application/pdf' }), base() + '.pdf', r.subject, r.body, r.to); }
+async function autolink(){
+  await busy('Looking for addresses…', async () => {
+    const pdf = T.pdf(), { PDFDocument, PDFName, PDFString } = await PL(), d = await loadDoc(await bytes()); let count = 0;
+    const re = /https?:\/\/[^\s<>")\]]+|www\.[^\s<>")\]]+\.[^\s<>")\]]+|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/gu;
+    for (let p = 1; p <= pdf.numPages; p++) { const pg = await pdf.getPage(p), tc = await pg.getTextContent(), page = d.getPage(p - 1); const have = (await pg.getAnnotations()).filter(a => a.subtype === 'Link');
+      for (const it of tc.items) { if (!it.str) continue; for (const m of it.str.matchAll(re)) { const word = m[0].replace(/[.,;:!?]+$/, ''), [, , , , x, y] = it.transform, h = it.height || Math.abs(it.transform[3]) || 10, x0 = x + it.width * m.index / it.str.length, x1 = x + it.width * (m.index + word.length) / it.str.length;
+          if (have.some(a => x0 < a.rect[2] && x1 > a.rect[0] && y < a.rect[3] && y + h > a.rect[1])) continue;
+          const uri = /^https?:/.test(word) ? word : word.startsWith('www.') ? 'https://' + word : 'mailto:' + word;
+          addAnnot(d, page, { Type: 'Annot', Subtype: 'Link', Rect: [x0, y - h * .25, x1, y + h], Border: [0, 0, 0], F: 4, Contents: PDFString.of(uri), A: { Type: 'Action', S: 'URI', URI: PDFString.of(uri) } }); count++; } } }
+    if (!count) { status('No web or email addresses without a link were found.', 7000); return; }
+    await reopen(d, `${count} link${count > 1 ? 's' : ''} added. Use Save copy to keep ${count > 1 ? 'them' : 'it'}.`);
+  });
+}
+const TOOLS = { createform, a11y, pdfa, emailpdf, autolink, scan, toword, toexcel, toppt, edittext, fillform, makefill, profile, scrub, scrubfiles, organise, merge, split, img2pdf, pdf2img, watermark, numbers, sign: signature, image: addImage, stamp, retype, redact, protect, unlock, compress, ocr, compare, print, note, textmark, shapes, link, bookmarks, crop, props, flatten, bates, extract };
 export { run };

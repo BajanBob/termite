@@ -2,6 +2,8 @@
 import * as Privacy from './privacy.js';
 const $ = s => document.querySelector(s);
 const T = window.termite;
+import * as DRAW from './docxdraw.js';
+import { oldRunProps } from './trackfmt.js';
 const ed = $('#doc');
 let docName = 'Untitled.docx';
 
@@ -48,7 +50,7 @@ ed.addEventListener('input', changed);
 function count(){ const t = ed.innerText || '', w = (t.match(/\S+/g) || []).length; $('#w-count').textContent = `${w.toLocaleString()} word${w === 1 ? '' : 's'} · ${t.replace(/\s/g,'').length.toLocaleString()} characters · about ${Math.max(1, Math.ceil(ed.scrollHeight / 1123))} page${ed.scrollHeight > 1123 ? 's' : ''}`; }
 function setName(n){ docName = n; $('#w-name').value = n.replace(/\.docx$/i, ''); }
 $('#w-name').onchange = e => { docName = (e.target.value.trim() || 'Untitled') + '.docx'; changed(); };
-function load(html, name){ ed.innerHTML = clean(html) || '<p><br></p>'; setName(name); ed.style.zoom = $('#w-zoom').value; changed(); count(); ed.scrollIntoView({ block: 'start' }); $('#w-saved').textContent = ''; }
+function load(html, name){ dispatchEvent(new Event('termite-doc-replaced')); ed.innerHTML = clean(html) || '<p><br></p>'; setName(name); ed.style.zoom = $('#w-zoom').value; changed(); count(); ed.scrollIntoView({ block: 'start' }); $('#w-saved').textContent = ''; }
 function clean(html){
   const d = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
   d.querySelectorAll('script,style,iframe,object,embed,link,meta,form,input,button').forEach(n => n.remove());
@@ -154,7 +156,7 @@ function buildDocx(){
   ed.classList.add('x-export'); try { return buildDocxInner(); } finally { ed.classList.remove('x-export'); }
 }
 function buildDocxInner(){
-  const SCRUB = Privacy.always(); const rels = [], media = [], ols = [], footnotes = [], comments = []; let rid = 10, pic = 0, fnSeq = 0, hasToc = false, revId = 100, bmId = 0;
+  const SCRUB = Privacy.always(); const rels = [], media = [], ols = [], footnotes = [], comments = []; let rid = 10; const charts = []; let pic = 0, fnSeq = 0, hasToc = false, revId = 100, bmId = 0;
   const PG = T.page?.get?.() || {};
   const rel = (type, target, ext) => { const id = 'rId' + (++rid); rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${x(target)}"${ext ? ' TargetMode="External"' : ''}/>`); return id; };
 
@@ -193,13 +195,20 @@ function buildDocxInner(){
     const col = hex(cs.color); if (!link && col && col !== '000000') rp += `<w:color w:val="${col}"/>`;
     const hp = Math.round(parseFloat(cs.fontSize) * 1.5); rp += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`;
     if (u && !link) rp += '<w:u w:val="single"/>'; if (bg) rp += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`; if (va) rp += `<w:vertAlign w:val="${va}"/>`;
+    const fc = el.closest('span.fc'); if (fc) rp += `<w:rPrChange w:id="${++revId}" w:author="${SCRUB ? 'Author' : x(fc.dataset.a || 'Termite')}"${SCRUB ? '' : ` w:date="${x((fc.dataset.d || new Date().toISOString()).replace(/\.\d+Z$/, 'Z'))}"`}><w:rPr>${oldRunProps(fc)}</w:rPr></w:rPrChange>`;
     return t.split('\n').map(p => `<w:r><w:rPr>${rp}</w:rPr><w:t xml:space="preserve">${x(p)}</w:t></w:r>`).join('<w:r><w:br/></w:r>');
   }
   function image(img){
     const m = /^data:image\/(png|jpe?g|gif);base64,(.*)$/i.exec((SCRUB ? Privacy.scrubDataUrl(img.getAttribute('src')) : img.getAttribute('src')) || ''); if (!m) return '';
     const ext = m[1].toLowerCase().replace('jpg', 'jpeg'), n = ++pic, file = `image${n}.${ext}`; media.push({ file, b64: m[2] });
     const id = rel('image', 'media/' + file), w = img.width || img.naturalWidth || 300, h = img.height || img.naturalHeight || 200, cx = Math.round(w * 9525), cy = Math.round(h * 9525);
-    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Picture ${n}"${img.alt ? ` descr="${x(img.alt)}"` : ''}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${file}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    const asPicture = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Picture ${n}"${img.alt ? ` descr="${x(img.alt)}"` : ''}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${file}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    // shapes and charts made in Termite also travel as real, editable Word objects
+    let spec = null; try { spec = img.dataset.shape ? JSON.parse(img.dataset.shape) : img.dataset.chart ? JSON.parse(img.dataset.chart) : null; } catch (e) {}
+    if (!spec) return asPicture;
+    if (img.dataset.shape) return DRAW.either(DRAW.shape(spec, n, cx, cy, img.alt), asPicture);
+    const cn = charts.push({ n: charts.length + 1, spec }); const crid = rel('chart', `charts/chart${cn}.xml`);
+    return DRAW.either(DRAW.chartDrawing(crid, n, cx, cy, img.alt), asPicture);
   }
   function para(nodes, blk, ctx){
     const pre = blk.tagName === 'PRE';
@@ -279,7 +288,7 @@ function buildDocxInner(){
   const B = PG.border, bval = B && B.style && B.style !== 'none' ? ({ solid: 'single', double: 'double', dashed: 'dashed', dotted: 'dotted' }[B.style] || 'single') : null;
   const pgB = bval ? `<w:pgBorders w:offsetFrom="page">${['top', 'left', 'bottom', 'right'].map(sd => `<w:${sd} w:val="${bval}" w:sz="${Math.max(4, Math.min(96, Math.round((B.w || 2) * 6)))}" w:space="24" w:color="${(B.color || '#333333').slice(1).toUpperCase()}"/>`).join('')}</w:pgBorders>` : '';
   const sect = `<w:sectPr>${refs}<w:pgSz w:w="${pw}" w:h="${ph}"${pw > ph ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${M[0]}" w:right="${M[1]}" w:bottom="${M[2]}" w:left="${M[3]}" w:header="708" w:footer="708" w:gutter="0"/>${pgB}${PG.cols > 1 ? `<w:cols w:num="${PG.cols}" w:space="720"/>` : ''}${PG.titlePg ? '<w:titlePg/>' : ''}</w:sectPr>`;
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}>${PG.bg ? `<w:background w:color="${PG.bg.slice(1).toUpperCase()}"/>` : ''}<w:body>${body}${sect}</w:body></w:document>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}${DRAW.NS}>${PG.bg ? `<w:background w:color="${PG.bg.slice(1).toUpperCase()}"/>` : ''}<w:body>${body}${sect}</w:body></w:document>`;
   const lvl = (i, fmt, text) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr>${fmt === 'bullet' ? '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr>' : ''}</w:lvl>`;
   const bul = ['•', '◦', '▪'], fmts = ['decimal', 'lowerLetter', 'lowerRoman'];
   const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${[...Array(9)].map((_, i) => lvl(i, 'bullet', bul[i % 3])).join('')}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${[...Array(9)].map((_, i) => lvl(i, fmts[i % 3], `%${i + 1}.`)).join('')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${ols.map(o => `<w:num w:numId="${o.num}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="${o.lvl}"><w:startOverride w:val="${o.start}"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`;
@@ -308,10 +317,12 @@ function buildDocxInner(){
     rel('comments', 'comments.xml'); extra.push(['/word/comments.xml', CT + 'comments+xml']); }
   zip.file('word/settings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${W}>${PG.bg ? '<w:displayBackgroundShape/>' : ''}${PG.track ? '<w:trackRevisions/>' : ''}${PG.locked ? '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>' : ''}<w:defaultTabStop w:val="720"/>${PG.hyph ? '<w:autoHyphenation/>' : ''}${hasToc ? '<w:updateFields w:val="true"/>' : ''}${footnotes.length ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`);
   rel('settings', 'settings.xml'); extra.push(['/word/settings.xml', CT + 'settings+xml']);
+  for (const c of charts) extra.push([`/word/charts/chart${c.n}.xml`, 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'], [`/word/embeddings/chart${c.n}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
   zip.file('[Content_Types].xml', ctTypes.replace('__EXTRA__', extra.map(([p, t]) => `<Override PartName="${p}" ContentType="${t}"/>`).join('')));
   zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${rels.join('')}</Relationships>`);
   for (const m of media) zip.file('word/media/' + m.file, m.b64, { base64: true });
-  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+  const packed = () => zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+  return DRAW.addCharts(zip, charts).then(packed);
 }
 async function docxBlob(){ await lib('jszip'); return buildDocx(); }
 
@@ -371,4 +382,16 @@ let draft = null; try { draft = JSON.parse(localStorage.getItem('termite.draft')
 if (draft && draft.html) { load(draft.html, draft.name || 'Untitled.docx'); $('#w-saved').textContent = 'Your last draft is back'; }
 else load('<h1 class="title">Untitled document</h1><p>Start typing here. Use the toolbar above for styles, lists, tables and pictures, then Save .docx, make a PDF, or Share.</p>', 'Untitled.docx');
 
+/* web and email addresses become links as you finish typing them */
+ed.addEventListener('input', e => {
+  if (!(e.inputType === 'insertText' && e.data === ' ') && e.inputType !== 'insertParagraph') return;
+  const s = getSelection(); if (!s.rangeCount) return; let node = s.anchorNode, end = s.anchorOffset;
+  if (e.inputType === 'insertParagraph') { const el = node.nodeType === 1 ? node : node.parentElement, prev = el.closest('p,li,h1,h2,h3')?.previousElementSibling; if (!prev) return; const w = document.createTreeWalker(prev, NodeFilter.SHOW_TEXT); let t, last = null; while ((t = w.nextNode())) last = t; if (!last) return; node = last; end = last.length; }
+  if (node.nodeType !== 3 || node.parentElement.closest('a,pre,ins.tc,del.tc')) return;
+  const m = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+\.[^\s<>"]+|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,})([.,;:!?)]*)\s?$/u.exec(node.data.slice(0, end).replace(/\u00a0/g, ' ')); if (!m) return;
+  const start = m.index, stop = start + m[1].replace(/[.,;:!?)]+$/, '').length, word = node.data.slice(start, stop);
+  const r = document.createRange(); r.setStart(node, start); r.setEnd(node, stop); const a = document.createElement('a'); a.href = /^https?:/.test(word) ? word : word.includes('@') && !word.startsWith('www.') ? 'mailto:' + word : 'https://' + word;
+  const caret = s.getRangeAt(0).cloneRange(); r.surroundContents(a); if (e.inputType === 'insertText') { const after = a.nextSibling; if (after) s.collapse(after, Math.min(after.length, Math.max(0, end - stop))); } else { s.removeAllRanges(); s.addRange(caret); }
+  changed();
+});
 T.writer = { openFile, fromPdf, docxBlob, pdfBlob, load };

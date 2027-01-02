@@ -3,6 +3,7 @@
 // captions, mail merge (letters, envelopes, labels, email), track changes, compare, read mode, navigation pane and more.
 const T = window.termite, W = T.wp;
 const $ = s => document.querySelector(s);
+import { install as trackFormats, revert as revertFormat } from './trackfmt.js';
 const ed = $('#doc'), bar = $('#wbar');
 const esc = W.esc, status = (m, ms) => T.status(m, ms);
 const ps = () => W.ps();
@@ -32,6 +33,7 @@ sheetBtn.onclick = () => T.sheets(true);
 const designBtns = [['slides', 'Slides', 'Presentations: build, open PowerPoint files and present', '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/>'], ['flyer', 'Flyers', 'Posters, cards, menus and certificates from templates', '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/>'], ['photo', 'Photo', 'Photo editor with layers, background removal and filters', '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>']].map(([kind, label, tip, path]) => { const b = Object.assign(document.createElement('button'), { className: 'tb wsheet w' + kind, title: tip }); b.innerHTML = icon(path) + '<span>' + label + '</span>'; b.onclick = () => T.design(kind); return b; });
 top.append(sheetBtn, ...designBtns, $('#w-name'), fileBtn, editBtn, quick, tabs);
 quick.append($('#w-save'), $('#w-undo'), $('#w-redo'), $('#wp-print'));
+const coBtn = Object.assign(document.createElement('button'), { className: 'tb', title: 'Co-author: edit together, live', textContent: 'Co-author' }); coBtn.onclick = async () => (await import('./coauthor.js')).open(); quick.append(coBtn);
 $('#w-save').textContent = 'Save'; $('#w-save').classList.remove('primary'); $('#w-save').insertAdjacentHTML('afterbegin', icon('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8V3M7 21v-7h10v7"/>'));
 
 const groups = [];
@@ -97,6 +99,7 @@ group('Review', 'Speech & language', B('read', 'Read aloud', 'Read the text alou
 group('Review', 'Comments', B('comment2', 'New', 'New comment on the selection'), B('delcmt', 'Delete', 'Delete this comment (or all)'), B('prevcmt', '◀', 'Previous comment'), B('nextcmt', '▶', 'Next comment'), B('showcmts', 'Show', 'Show the comments pane'));
 group('Review', 'Tracking', B('track', 'Track changes', 'Record insertions and deletions (Ctrl+Shift+E)', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), D('markup', 'Markup', 'How changes are shown'), B('author', 'Name', 'Your name on changes and comments'));
 group('Review', 'Changes', B('accept', 'Accept', 'Accept the change at the cursor or in the selection'), B('reject', 'Reject', 'Reject the change at the cursor or in the selection'), B('acceptall', 'Accept all', 'Accept every change'), B('rejectall', 'Reject all', 'Reject every change'), B('nextchg', 'Next', 'Go to the next change'));
+group('Review', 'Share & check', B('coauthor', 'Co-author', 'Edit this document together with others, live'), B('emaildoc', 'Email', 'Email this document as a Word file or PDF'), B('a11y', 'Accessibility', 'Check this document for accessibility problems'), B('pdfa', 'PDF/A', 'Save an archive-standard PDF/A copy'), B('newform', 'Fillable form', 'Create a fillable PDF form'));
 group('Review', 'Compare & protect', B('compare', 'Compare', 'Compare with another version and show the differences as tracked changes'), B('restrict', 'Restrict editing', 'Make the document read-only'), B('inspect', 'Remove personal info', 'Remove author, names, dates and picture details'));
 
 /* ---------- VIEW ---------- */
@@ -222,7 +225,7 @@ async function insertShape(k){
   const r = await W.modal('Insert ' + SHAPES[k][0].toLowerCase(), `<div class="kf-row">${W.fld('w', 'Width (px)', k === 'line' ? 300 : 200, 'number', 'min="20" max="700"')}${W.fld('h', 'Height (px)', k === 'line' ? 20 : k === 'arrow' ? 90 : 130, 'number', 'min="10" max="900"')}</div><div class="kf-row">${W.fld('fill', 'Fill', '#4472c4', 'color')}${W.fld('line', 'Outline', '#2f528f', 'color')}${W.fld('lw', 'Outline width', 3, 'number', 'min="0" max="20"')}</div>${k === 'line' ? '' : W.fld('text', 'Text inside (optional)', '') + W.fld('tc', 'Text colour', '#ffffff', 'color')}<label class="k-check"><input type="checkbox" name="nofill" ${k === 'line' ? 'checked' : ''}> <span>No fill</span></label>`, [['cancel', 'Cancel'], ['ok', 'Insert']], true); if (!r) return;
   const w = Math.max(20, +r.w || 200), h = Math.max(10, +r.h || 120);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g fill="${r.nofill ? 'none' : r.fill}" stroke="${+r.lw ? r.line : 'none'}" stroke-width="${+r.lw || 0}" stroke-linejoin="round">${SHAPES[k][1](w, h)}</g>${r.text ? `<text x="${w / 2}" y="${k === 'callout' ? h * .36 : h / 2}" fill="${r.tc}" font-family="Calibri,Arial,sans-serif" font-size="${Math.min(28, h / 4)}" text-anchor="middle" dominant-baseline="middle">${esc(r.text)}</text>` : ''}</svg>`;
-  html(`<img src="${await svgToPng(svg, w, h)}" alt="${esc(r.text || SHAPES[k][0])}" width="${w}" height="${h}">`); }
+  const spec = { k, w, h, fill: r.fill, line: r.line, lw: +r.lw || 0, nofill: !!r.nofill, text: r.text || '', tc: r.tc }; html(`<img src="${await svgToPng(svg, w, h)}" data-shape="${esc(JSON.stringify(spec)).replace(/"/g, '&quot;')}" alt="${esc(r.text || SHAPES[k][0])}" width="${w}" height="${h}">`); }
 const ICONS = { Faces: '😀 😊 😂 😍 🤔 😎 😢 😡 👍 👎 👏 🙏 💪 👋 🤝 ✌️', Business: '📈 📉 📊 💼 📅 📌 📎 ✏️ 📝 📞 📧 💡 🔒 🔑 ⏰ 💰 🏦 🧾 🏢 🚚', Signs: '✅ ❌ ⚠️ ❗ ❓ ⭐ ❤️ 🔥 ✔️ ➡️ ⬅️ ⬆️ ⬇️ ♻️ ⛔ 🔔 ℹ️ 🆕 🆗', Nature: '☀️ 🌙 ⛅ 🌧️ ⚡ ❄️ 🌊 🌴 🌳 🌸 🌍 🐟 🐦 🐢 🦋', Things: '🏠 🚗 ✈️ 🚢 🎓 📚 🎵 🎉 🎁 🍽️ ☕ ⚽ 🏆 🩺 💊 🧪 🖥️ 📱 📷 🛠️' };
 async function insertIcon(cat){ const r = saved0(); const pick = await new Promise(res => { W.modal('Icons: ' + cat, `<div class="wp-syms">${ICONS[cat].split(' ').map(s => `<button type="button" class="tb" data-s="${s}">${s}</button>`).join('')}</div>${W.fld('size', 'Size (pt)', 24, 'number', 'min="8" max="200"')}`, [['cancel', 'Close']]).then(() => res(null));
     document.querySelector('dialog.pt-dlg[open] .wp-syms')?.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const sz = document.querySelector('dialog.pt-dlg[open] [name=size]')?.value || 24; document.querySelector('dialog.pt-dlg[open]').close(); res([b.dataset.s, sz]); }); });
@@ -238,10 +241,19 @@ async function insertChart(){ const r0 = saved0();
   const chart = new Chart(c, { type, data: { labels: body.map(x => x[0]), datasets: head.slice(1).map((h, j) => ({ label: h, data: body.map(x => parseFloat(String(x[j + 1]).replace(/[^\d.\-]/g, '')) || 0), backgroundColor: pie ? body.map((_, k) => pal[k % 8]) : pal[j % 8], borderColor: pie ? '#fff' : pal[j % 8], borderWidth: pie ? 2 : 2, tension: .25 })).slice(0, pie ? 1 : 8) },
     options: { indexAxis: r.type === 'hbar' ? 'y' : 'x', responsive: false, animation: false, devicePixelRatio: 2, plugins: { title: { display: !!r.title, text: r.title, font: { size: 22 }, color: '#222' }, legend: { labels: { color: '#333', font: { size: 14 } } } }, scales: pie ? {} : { x: { ticks: { color: '#444', font: { size: 13 } } }, y: { ticks: { color: '#444', font: { size: 13 } }, beginAtZero: true } } },
     plugins: [{ id: 'bg', beforeDraw: ch => { const g = ch.ctx; g.save(); g.fillStyle = '#fff'; g.fillRect(0, 0, ch.width, ch.height); g.restore(); } }] });
-  const url = c.toDataURL('image/png'); chart.destroy(); c.remove(); W.setSaved(r0); html(`<img src="${url}" alt="${esc(r.title || 'Chart')}" width="600" height="333"><p><br></p>`); }
+  const spec = { type: r.type, title: r.title || '', labels: body.map(x => x[0]), series: head.slice(1).slice(0, 8).map((h, j) => ({ name: h, data: body.map(x => parseFloat(String(x[j + 1]).replace(/[^\d.\-]/g, '')) || 0) })) };
+  const url = c.toDataURL('image/png'); chart.destroy(); c.remove(); W.setSaved(r0); html(`<img src="${url}" data-chart="${esc(JSON.stringify(spec)).replace(/"/g, '&quot;')}" alt="${esc(r.title || 'Chart')}" width="600" height="333"><p><br></p>`); }
 function parseTable(t){ const lines = String(t).trim().split(/\r?\n/).filter(l => l.trim()); const d = lines[0]?.includes('\t') ? '\t' : lines[0]?.includes(';') && !lines[0].includes(',') ? ';' : ',';
   return lines.map(l => parseCsvLine(l, d).map(c => c.trim())); }
 function parseCsvLine(l, d){ const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === d) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; }
+async function emailDoc(){
+  const r = await W.modal('Email this document', W.fld('to', 'To (email address)', '', 'email') + W.fld('subject', 'Subject', ($('#w-name').value || 'Document')) + '<label class="kf"><span>Message</span><textarea name="body" rows="4">Please see the attached document.</textarea></label>' + W.sel('fmt', 'Attach as', [['docx', 'Word (.docx)'], ['pdf', 'PDF']], 'docx'), [['cancel', 'Cancel'], ['ok', 'Send']]); if (!r) return;
+  status('Preparing the file…', 0); const blob = r.fmt === 'pdf' ? await T.writer.pdfBlob() : await T.writer.docxBlob(); const S = await import('./sendto.js'); await S.email(blob, ($('#w-name').value || 'Document') + '.' + r.fmt, r.subject, r.body, r.to);
+}
+async function wordPdfa(){
+  status('Making the PDF/A copy…', 0); const pdf = new Uint8Array(await (await T.writer.pdfBlob()).arrayBuffer()); const A = await import('./pdfa.js'); const name = $('#w-name').value || 'Document';
+  const out = await A.convert(pdf, { title: name }); await T.save(new Blob([out.bytes], { type: 'application/pdf' }), name + ' (PDF-A).pdf'); status('Saved as PDF/A-2b. Word pages are stored as pictures in this copy, so keep the .docx as well.', 9000);
+}
 async function bookmark(){ const r0 = saved0(); const name = await W.ask('Bookmark', 'Name (letters, numbers and _ only, starting with a letter)', ''); if (!name) return; const id = name.replace(/[^\w]/g, '_').replace(/^[^A-Za-z]+/, 'B');
   if (document.getElementById(id)) { status('There is already a bookmark called ' + id + '.'); return; } W.setSaved(r0); restore(); const s = getSelection(); if (!s.rangeCount) return; const r = s.getRangeAt(0);
   const sp = document.createElement('span'); sp.className = 'bm'; sp.id = id; sp.title = 'Bookmark: ' + id; try { r.surroundContents(sp); } catch (e) { r.collapse(true); r.insertNode(sp); } changed(); status('Bookmark "' + id + '" added. Link to it with Cross-reference.'); }
@@ -423,6 +435,7 @@ let tracking = false;
 const author = () => { try { return localStorage.getItem('termite.author') || 'Author'; } catch (e) { return 'Author'; } };
 const mk = tag => { const e = document.createElement(tag); e.className = 'tc'; e.dataset.a = author(); e.dataset.d = new Date().toISOString(); e.title = (tag === 'ins' ? 'Inserted by ' : 'Deleted by ') + author(); return e; };
 function setTracking(on){ tracking = on; ps().track = on; savePs(); toggleBtn('track', on); status(on ? 'Track changes is on: what you add or delete is marked.' : 'Track changes is off.'); }
+trackFormats(ed, () => tracking, () => author());
 function insertTracked(txt){ const s = getSelection(); if (!s.rangeCount) return; let r = s.getRangeAt(0); if (!r.collapsed) { markDeleted(r, false); r = getSelection().getRangeAt(0); }
   const el = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer; const del = el.closest?.('del.tc'); if (del) { r.setStartAfter(del); r.collapse(true); }
   const host = el.closest?.('ins.tc'); const t = document.createTextNode(txt);
@@ -440,11 +453,11 @@ ed.addEventListener('beforeinput', e => { if (!tracking || ed.isContentEditable 
   if (/^delete/.test(t)) { e.preventDefault(); if (!s.isCollapsed) { markDeleted(s.getRangeAt(0), /Backward/.test(t)); changed(); return; } const back = /Backward/.test(t);
     s.modify('extend', back ? 'backward' : 'forward', /Word/.test(t) ? 'word' : /Line|Soft|Hard/.test(t) ? 'lineboundary' : 'character'); if (s.isCollapsed) return; markDeleted(s.getRangeAt(0), back); changed(); }
   if ((t === 'insertParagraph' || t === 'insertLineBreak') && !s.isCollapsed) { markDeleted(s.getRangeAt(0), false); } });
-const changesIn = () => { const r = W.saved(); const all = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!r) return []; return all.filter(c => r.intersectsNode(c) || c.contains(r.startContainer)); };
+const changesIn = () => { const r = W.saved(); const all = [...ed.querySelectorAll('ins.tc,del.tc,span.fc')]; if (!r) return []; return all.filter(c => r.intersectsNode(c) || c.contains(r.startContainer)); };
 const unwrap = el => { el.replaceWith(...el.childNodes); };
-function resolve(list, accept){ list.forEach(c => { if (!c.isConnected) return; const ins = c.tagName === 'INS'; if (ins === accept) unwrap(c); else c.remove(); }); ed.normalize(); changed(); }
+function resolve(list, accept){ list.forEach(c => { if (!c.isConnected) return; if (c.classList.contains('fc')) { if (accept) unwrap(c); else revertFormat(c, ed); return; } const ins = c.tagName === 'INS'; if (ins === accept) unwrap(c); else c.remove(); }); ed.normalize(); changed(); }
 function resolveHere(accept){ const l = changesIn(); if (!l.length) { status('Put the cursor in a change, or select some changes.'); return; } resolve(l, accept); nextChange(); }
-function nextChange(){ const all = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!all.length) { status('No tracked changes left.'); return; } const cur = W.saved()?.endContainer; const nx = all.find(c => cur && (cur.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.contains(cur)) || all[0]; jump(nx); }
+function nextChange(){ const all = [...ed.querySelectorAll('ins.tc,del.tc,span.fc')]; if (!all.length) { status('No tracked changes left.'); return; } const cur = W.saved()?.endContainer; const nx = all.find(c => cur && (cur.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.contains(cur)) || all[0]; jump(nx); }
 function markup(k){ ed.classList.remove('mk-simple', 'mk-none', 'mk-original'); if (k !== 'all') ed.classList.add('mk-' + k); status({ all: 'Showing all markup.', simple: 'Simple markup: the text as it will read.', none: 'No markup.', original: 'The original, before the changes.' }[k]); }
 const cmts = () => [...ed.querySelectorAll('span.cmt')];
 function cmtNav(dir){ const l = cmts(); if (!l.length) { status('There are no comments.'); return; } const cur = W.saved()?.startContainer; let i = l.findIndex(c => cur && c.contains(cur)); if (i < 0) i = dir > 0 ? l.findIndex(c => cur && (cur.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)) - 1 : l.length;
@@ -453,9 +466,16 @@ async function delComment(){ const cur = W.saved()?.startContainer; const here =
   if (here) { here.replaceWith(...here.childNodes); changed(); W.drawComments(); status('Comment deleted.'); return; }
   if (!cmts().length) { status('There are no comments.'); return; } if (await T.ask(`Delete all ${cmts().length} comments in the document?`, 'Delete all')) { cmts().forEach(c => c.replaceWith(...c.childNodes)); changed(); W.drawComments(); } }
 async function setAuthor(){ const n = await W.ask('Your name', 'Shown on tracked changes and comments', author()); if (n == null) return; try { localStorage.setItem('termite.author', n.trim() || 'Author'); localStorage.setItem('termite.cmt.author', n.trim()); } catch (e) {} status('Changes will show as ' + (n.trim() || 'Author') + '.'); }
+let words_ = null;
+async function offlineWords(w){
+  try { words_ ||= await (await fetch('lib/thesaurus.json')).json(); } catch (e) { return ''; }
+  const l = w.toLowerCase(), forms = [l, l.replace(/ies$/, 'y'), l.replace(/es$/, ''), l.replace(/s$/, ''), l.replace(/ed$/, ''), l.replace(/ed$/, 'e'), l.replace(/ing$/, ''), l.replace(/ing$/, 'e'), l.replace(/er$/, ''), l.replace(/ly$/, '')];
+  const hit = forms.find(f => Object.hasOwn(words_, f)); return hit ? words_[hit].split('|').join(', ') : '';
+}
 async function thesaurus(){ const r0 = saved0(); const w = r0?.toString().trim(); if (!w || /\s/.test(w)) { status('Select a single word first.'); return; }
-  const m = await import('./kiosk/ai.js'); if (!(await m.usable()).length) { status('Thesaurus uses AI: connect one in Kiosk › AI settings (free keys from Groq, Gemini or OpenRouter), or use Termite inside Claude.', 9000); return; }
-  status('Finding other words…', 0); let out; try { out = (await m.ask(`Give up to 12 synonyms for the word "${w}" as used in this sentence: "${(r0.startContainer.parentElement?.closest('p,li,h1,h2,h3,td')?.textContent || '').slice(0, 400)}". Same language as the word. Reply with the words only, comma separated.`, { maxTokens: 200 })).text; } catch (e) { status(e.message, 8000); return; }
+  const m = await import('./kiosk/ai.js'); const online = (await m.usable()).length > 0; let out = await offlineWords(w);
+  if (!out && !online) { status('No entry for that word. The built-in thesaurus is English; for other languages connect an AI in Kiosk › AI settings.', 9000); return; }
+  status('Finding other words…', 0); if (!out) try { out = (await m.ask(`Give up to 12 synonyms for the word "${w}" as used in this sentence: "${(r0.startContainer.parentElement?.closest('p,li,h1,h2,h3,td')?.textContent || '').slice(0, 400)}". Same language as the word. Reply with the words only, comma separated.`, { maxTokens: 200 })).text; } catch (e) { status(e.message, 8000); return; }
   $('#status').classList.add('hide'); const words = out.split(/[,\n]/).map(s => s.replace(/^[\s\d.\-*]+|["'.]+$/g, '').trim()).filter(Boolean).slice(0, 12); if (!words.length) { status('No suggestions.'); return; }
   const r = await W.modal('Thesaurus: ' + w, `<div class="wr-words">${words.map((x, i) => `<label class="wp-tpl"><input type="radio" name="w" value="${esc(x)}" ${i ? '' : 'checked'}><span>${esc(x)}</span></label>`).join('')}</div>`, [['cancel', 'Cancel'], ['ok', 'Replace']]); if (!r) return;
   W.setSaved(r0); restore(); if (tracking) insertTracked(r.w); else document.execCommand('insertText', false, r.w); changed(); }
@@ -575,9 +595,10 @@ const A = {
   mmprev: () => { mm.cur = Math.max(0, mm.cur - 1); mm.preview = true; showRecord(); }, mmnext: () => { mm.cur = Math.min(active().length - 1, mm.cur + 1); mm.preview = true; showRecord(); },
   mmfind: async () => { if (!needList()) return; const q = await W.ask('Find a recipient', 'Name or any detail'); if (!q) return; const i = active().findIndex(r => Object.values(r).join(' ').toLowerCase().includes(q.toLowerCase())); if (i < 0) { status('No one matches.'); return; } mm.cur = i; mm.preview = true; showRecord(); },
   spell, thesaurus, spelling: () => spellPane(), spelling2: () => spellPane(), wordcount: () => act('stats'), read: () => act('read'), translate: () => act('ai:translate'), delcmt: delComment, prevcmt: () => cmtNav(-1), nextcmt: () => cmtNav(1), showcmts: () => act('cmts'),
+  coauthor: async () => (await import('./coauthor.js')).open(), emaildoc: emailDoc, a11y: async () => (await import('./a11y.js')).checkWord(), pdfa: wordPdfa, newform: async () => (await import('./formbuilder.js')).open(),
   track: () => setTracking(!tracking), author: setAuthor, accept: () => resolveHere(true), reject: () => resolveHere(false),
-  acceptall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, true); status(`Accepted ${l.length} changes.`); },
-  rejectall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, false); status(`Rejected ${l.length} changes.`); },
+  acceptall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc,span.fc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, true); status(`Accepted ${l.length} changes.`); },
+  rejectall: async () => { const l = [...ed.querySelectorAll('ins.tc,del.tc,span.fc')]; if (!l.length) { status('No tracked changes.'); return; } resolve(l, false); status(`Rejected ${l.length} changes.`); },
   nextchg: nextChange, compare, restrict, inspect, fillin: fillIn,
   vread: () => view('read'), vprint: () => view('print'), vweb: () => view('web'), voutline: () => view('outline'), vfocus: () => view('focus'),
   nav: () => { nav.hidden = !nav.hidden; toggleBtn('nav', !nav.hidden); drawNav(); }, bounds: () => { toggleBtn('bounds', ed.classList.toggle('bounds')); savePs(); }, grid: () => { toggleBtn('grid', ed.classList.toggle('grid')); savePs(); },
